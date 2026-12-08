@@ -1,0 +1,7 @@
+# Stop move_joint / move_cartesian motions when the external force at the TCP exceeds a threshold
+# (e.g. "move down until contact"). state.last_error becomes "force_stop" when it triggers.
+float64 threshold   # N, 0 = off
+string axis         # "all" (any direction, default) | "x" | "y" | "z" (TCP frame)
+---
+bool success
+string message

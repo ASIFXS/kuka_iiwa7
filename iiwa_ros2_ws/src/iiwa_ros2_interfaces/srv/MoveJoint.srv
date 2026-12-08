@@ -1,0 +1,6 @@
+# Point-to-point joint motion (uses current joint speed settings)
+float64[] positions      # 7 joint angles in rad
+bool wait                # true: return when the motion has finished
+---
+bool success
+string message

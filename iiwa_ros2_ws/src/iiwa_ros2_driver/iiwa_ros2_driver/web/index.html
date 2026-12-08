@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iiwa Teach Pendant</title>
+<style>
+:root { --font: "Segoe UI", system-ui, Roboto, Arial, sans-serif; --radius: 10px; }
+body[data-mode=sim] {
+  --bg:#e7f2fd; --panel:#ffffff; --accent:#2a86da; --accent-d:#1b5fa0; --soft:#d6eafc; --line:#bcd8f1;
+  --lamp:#45aaff; --text:#16324a; --muted:#5a7690; --view1:#f6fbff; --view2:#d7e9fa; --grid:42,134,218;
+}
+body[data-mode=real] {
+  --bg:#f1faf2; --panel:#ffffff; --accent:#4caf50; --accent-d:#2e7d32; --soft:#dcf1de; --line:#c3e5c6;
+  --lamp:#5fd36f; --text:#1f3d23; --muted:#5f7f63; --view1:#f9fdf9; --view2:#e4f4e6; --grid:76,175,80;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 14px/1.4 var(--font); color: var(--text); background: var(--bg); transition: background .4s, color .4s;
+  display: flex; flex-direction: column; overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+button { border: 1px solid var(--line); background: var(--panel); border-radius: 7px; padding: 4px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.primary { background: var(--accent); border-color: var(--accent-d); color: #fff; font-weight: 600; }
+button.danger { background: #2e7d32; border-color: #1b5e20; color: #fff; font-weight: 600; }
+input[type=number], input[type=text], input[type=password], select { border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; background: #fff; }
+input[type=number] { width: 72px; }
+input[type=range] { accent-color: var(--accent); }
+h3 { margin: 14px 0 6px; font-size: 14px; color: var(--accent-d); text-transform: uppercase; letter-spacing: .04em; }
+h3 small { text-transform: none; color: var(--muted); font-weight: normal; letter-spacing: 0; }
+.muted { color: var(--muted); }
+.row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+
+/* header */
+header { display: flex; align-items: center; gap: 14px; padding: 8px 14px; background: var(--panel); border-bottom: 2px solid var(--accent); }
+.lamp { width: 16px; height: 16px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 12px 4px var(--lamp); animation: pulse 2s infinite; flex: none; }
+@keyframes pulse { 50% { box-shadow: 0 0 4px 1px var(--lamp); opacity: .75; } }
+.title b { font-size: 17px; display: block; }
+.title span { font-size: 12px; color: var(--muted); }
+.modesw { display: flex; border: 2px solid var(--accent); border-radius: 9px; overflow: hidden; margin-left: 10px; }
+.modesw button { border: 0; border-radius: 0; padding: 7px 14px; font-weight: 700; background: transparent; }
+.modesw button.on { background: var(--accent); color: #fff; }
+.pill { padding: 3px 10px; border-radius: 20px; background: var(--soft); font-size: 12px; cursor: pointer; white-space: nowrap; }
+.pill.ok::before { content: "● "; color: #2e9d48; }
+.pill.bad::before { content: "● "; color: #c62828; }
+.pill.off::before { content: "● "; color: #999; }
+.ovr { display: flex; flex-direction: column; font-size: 12px; margin-left: auto; min-width: 150px; }
+.stop { background: #c62828; color: #fff; border: 2px solid #7f1313; font-weight: 800; padding: 9px 18px; border-radius: 9px; letter-spacing: .05em; }
+.banner { text-align: center; font-weight: 700; padding: 4px; background: var(--soft); color: var(--accent-d); letter-spacing: .05em; font-size: 13px; }
+
+/* layout */
+main { flex: 1; display: grid; grid-template-columns: 1fr 480px; gap: 10px; padding: 10px; min-height: 0; }
+/* pages: 3D VIEW (big robot) / CONTROLLER (full-width controls + small zoomable preview) / SPLIT */
+body[data-page=view] main { grid-template-columns: 1fr; }
+body[data-page=view] .side { display: none; }
+body[data-page=ctrl] main { grid-template-columns: minmax(240px, 32%) 1fr; }
+body[data-page=ctrl] .viewer { max-height: 340px; align-self: start; height: 340px; }
+body[data-page=ctrl] .legend, body[data-page=ctrl] .vtools button[data-view] { display: none; }
+body:not([data-page=view]) .viewOnly { display: none !important; }
+header { flex-wrap: wrap; row-gap: 6px; }
+header button { white-space: nowrap; }
+.vtools button.primary { background: var(--accent); color: #fff; border-color: var(--accent-d); }
+.pagesw { display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.pagesw button { border: 0; border-radius: 0; padding: 6px 10px; font-weight: 600; background: transparent; color: var(--muted); }
+.pagesw button.on { background: var(--soft); color: var(--accent-d); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 2px 8px rgba(0,0,0,.05); min-height: 0; }
+.viewer { position: relative; overflow: hidden; }
+#cv { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.vtools { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.vtools button { font-size: 12px; padding: 2px 8px; background: rgba(255,255,255,.85); }
+.hud { position: absolute; top: 8px; left: 10px; font-size: 12px; background: rgba(255,255,255,.85); border-radius: 8px; padding: 6px 10px; border: 1px solid var(--line); pointer-events: none; }
+.hud b { color: var(--accent-d); }
+.caption { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--accent); color: #fff; padding: 6px 14px; border-radius: 20px; font-weight: 600; font-size: 13px; display: none; max-width: 90%; text-align: center; }
+.legend { position: absolute; left: 10px; bottom: 10px; font-size: 11px; background: rgba(255,255,255,.85); border-radius: 8px; padding: 4px 8px; border: 1px solid var(--line); }
+.legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin: 0 3px 0 8px; }
+.side { display: flex; flex-direction: column; overflow: hidden; }
+.tabs { display: flex; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; border: 0; border-radius: 0; padding: 9px 4px; font-weight: 600; background: transparent; color: var(--muted); border-bottom: 3px solid transparent; }
+.tabs button.on { color: var(--accent-d); border-bottom-color: var(--accent); }
+.tab { display: none; padding: 4px 14px 14px; overflow-y: auto; flex: 1; }
+.tab.on { display: block; }
+footer { height: 92px; overflow-y: auto; background: var(--panel); border-top: 1px solid var(--line); font: 12px/1.45 Consolas, monospace; padding: 4px 12px; }
+footer div.err { color: #c62828; } footer div.warn { color: #b26a00; } footer div.ok { color: #2e7d32; }
+
+/* jog */
+.poseGrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; text-align: center; }
+.poseGrid div { background: var(--soft); border-radius: 6px; padding: 3px 0; }
+.poseGrid small { display: block; color: var(--muted); font-size: 11px; }
+.jrow { display: grid; grid-template-columns: 26px 26px 1fr 26px 64px; gap: 4px; align-items: center; margin: 2px 0; }
+.jrow button { padding: 1px 0; }
+.jrow input[type=number] { width: 64px; }
+.jrow.near b { color: #c62828; }
+.jogpad { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.jogpad button { padding: 6px 0; font-weight: 600; }
+
+/* program */
+.addbar button { font-size: 12px; padding: 3px 7px; }
+.steps { border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; min-height: 60px; max-height: 300px; overflow-y: auto; }
+.step { display: grid; grid-template-columns: 24px 62px 1fr auto; gap: 6px; align-items: center; padding: 4px 6px; border-bottom: 1px solid var(--soft); cursor: pointer; font-size: 13px; }
+.step:hover { background: var(--bg); }
+.step.sel { background: var(--soft); }
+.step.run { background: var(--accent); color: #fff; }
+.step.run .badge { border: 1px solid #fff; }
+.step.err { box-shadow: inset 4px 0 0 #c62828; }
+.step .num { color: var(--muted); text-align: right; }
+.step.run .num { color: #fff; }
+.step .acts button { padding: 0 6px; font-size: 12px; }
+.step .em { grid-column: 2 / -1; color: #c62828; font-size: 12px; }
+.step .wm { grid-column: 2 / -1; color: #b26a00; font-size: 12px; }
+.badge { display: inline-block; border-radius: 5px; padding: 1px 0; color: #fff; font-size: 11px; font-weight: 700; text-align: center; }
+.t-PTP_J, .t-PTP_C { background: #8e5bd0; } .t-LIN { background: #2e9d48; } .t-CIRC { background: #e08a00; }
+.t-LIN_REL { background: #148f8f; } .t-WAIT { background: #7d8590; }
+.stepEdit { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--bg); }
+.stepEdit .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 8px; }
+.stepEdit label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; }
+.stepEdit label input { width: 100%; }
+.help { font-size: 12.5px; background: var(--panel); border-left: 3px solid var(--accent); padding: 6px 8px; border-radius: 4px; margin: 6px 0; }
+.runbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.msg { font-size: 12.5px; margin-top: 6px; }
+
+/* learn */
+.lcard { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; margin: 8px 0; display: grid; grid-template-columns: 110px 1fr; gap: 10px; }
+.lcard.wide { grid-template-columns: 1fr; }
+.lcard svg { width: 110px; height: 70px; background: var(--bg); border-radius: 6px; }
+.lcard h4 { margin: 0 0 3px; color: var(--accent-d); }
+.lcard p { margin: 3px 0; font-size: 13px; }
+.lcard ul, .lcard ol { margin: 3px 0; padding-left: 20px; font-size: 13px; }
+
+/* developer */
+.devbox { border: 1px dashed var(--accent); border-radius: 9px; padding: 8px 10px; margin: 8px 0; background: var(--bg); }
+.sgroup { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin: 8px 0; }
+.sgroup legend { font-weight: 700; color: var(--accent-d); padding: 0 4px; }
+.srow { display: grid; grid-template-columns: 1fr 90px 48px 56px; gap: 6px; align-items: center; margin: 2px 0; font-size: 13px; }
+.srow input, .srow select { width: 100%; }
+.srow .u { color: var(--muted); font-size: 11px; }
+#conOut { font: 12px Consolas, monospace; background: #1e2430; color: #cfe3ff; border-radius: 6px; padding: 6px; height: 90px; overflow-y: auto; white-space: pre-wrap; }
+
+/* visibility helpers */
+body[data-mode=sim] .realOnly { display: none !important; }
+body[data-mode=real] .simOnly { display: none !important; }
+body:not(.dev) .devOnly { display: none !important; }
+body.dev .lockedOnly { display: none !important; }
+
+/* modal */
+.modal { position: fixed; inset: 0; background: rgba(20,20,30,.45); display: none; align-items: center; justify-content: center; z-index: 10; }
+.modal.on { display: flex; }
+.dialog { background: #fff; border-radius: 12px; padding: 16px 20px; width: min(520px, 94vw); box-shadow: 0 10px 40px rgba(0,0,0,.3); border-top: 6px solid var(--accent); }
+.dialog.redtop { border-top-color: #4caf50; }
+.dialog h2 { margin: 0 0 8px; font-size: 18px; }
+.dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.dialog label.chk { display: flex; gap: 8px; align-items: flex-start; margin: 5px 0; }
+@media (max-width: 1000px) { header { flex-wrap: wrap; gap: 8px; } .title span { display: none; } .ovr { margin-left: 0; } body[data-page=split] main { grid-template-columns: 1fr; grid-template-rows: 46vh auto; overflow-y: auto; } body { overflow: auto; } }
+@media (max-width: 820px) { body[data-page=ctrl] main { grid-template-columns: 1fr; grid-template-rows: 230px auto; overflow-y: auto; } body[data-page=ctrl] .viewer { height: 230px; max-height: 230px; } body[data-page=ctrl] .side { overflow: visible; } }
+</style>
+</head>
+<body data-mode="sim" data-page="split">
+<header>
+  <div class="lamp" title="blue = simulation, green = real robot"></div>
+  <div class="title"><b>iiwa Teach Pendant</b><span>KUKA LBR iiwa 7 R800 &middot; simulation &amp; real robot</span></div>
+  <div class="modesw">
+    <button id="btnSim" class="on" title="Everything runs in the browser, the robot never moves">SIMULATION</button>
+    <button id="btnReal" title="Commands move the real robot">REAL ROBOT</button>
+  </div>
+  <div class="pagesw" title="Choose the page layout">
+    <button data-page="view">3D VIEW</button><button data-page="ctrl">CONTROLLER</button><button data-page="split">BOTH</button>
+  </div>
+  <div id="connPill" class="pill off" title="Click to connect to the robot">no robot</div>
+  <div class="ovr"><span>Speed override <b id="ovrVal">100%</b></span><input type="range" id="ovr" min="5" max="100" step="5" value="100"></div>
+  <button id="btnStop" class="stop" title="Stop all motion (Esc). The SmartPad E-STOP is always the real emergency stop.">&#9632; STOP</button>
+</header>
+<div class="banner" id="banner"></div>
+<main>
+  <section class="card viewer">
+    <canvas id="cv"></canvas>
+    <div class="hud" id="hud"></div>
+    <div class="vtools">
+      <button data-view="iso">3D</button><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="top">Top</button>
+      <button id="btnTrail" title="Show the path the tool has travelled">Trail: on</button><button id="btnClearTrail">Clear trail</button><button class="viewOnly primary" id="btnSimRun2">&#9654; Simulate</button>
+    </div>
+    <div class="legend">Path:<i style="background:#8e5bd0"></i>PTP<i style="background:#2e9d48"></i>LIN<i style="background:#e08a00"></i>CIRC<i style="background:#148f8f"></i>LIN REL &nbsp; drag = rotate, shift+drag = move, wheel = zoom</div>
+    <div class="caption" id="caption"></div>
+  </section>
+
+  <section class="card side">
+    <nav class="tabs">
+      <button data-tab="jog" class="on">Jog</button><button data-tab="prog">Program</button><button data-tab="learn">Learn</button><button data-tab="dev">Developer</button>
+    </nav>
+
+    <!-- ===================== JOG ===================== -->
+    <div class="tab on" id="tab-jog">
+      <h3>Where is the tool? <small>(TCP in the world frame)</small></h3>
+      <div class="poseGrid" id="poseBox"></div>
+      <div class="row muted" id="forceBox" style="font-size:12px"></div>
+
+      <h3>Joint jog <small>A1&hellip;A7 in degrees</small></h3>
+      <div class="row"><span>Step</span><select id="jstep"><option>1</option><option selected>5</option><option>10</option><option>30</option></select><span class="muted">&deg; per click &middot; drag a slider for big moves</span></div>
+      <div id="jointRows"></div>
+
+      <h3>Cartesian jog <small>move the tool in a straight line</small></h3>
+      <div class="row">
+        <select id="cframe"><option value="world">World frame (robot base)</option><option value="tool">Tool frame (TCP)</option></select>
+        <select id="cstep"><option>1</option><option selected>10</option><option>50</option><option>100</option></select><span>mm</span>
+        <select id="rstep"><option>1</option><option selected>5</option><option>15</option><option>45</option></select><span>&deg;</span>
+      </div>
+      <div class="jogpad" id="jogpad"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnHome">Go to home pose</button>
+        <button id="btnAddPTP">+ add as PTP</button>
+        <button id="btnAddLIN">+ add as LIN</button>
+      </div>
+      <div class="realOnly">
+        <h3>Real robot</h3>
+        <div class="row"><button id="btnFree">Start free drive</button><button id="btnHold">Hold position</button><button id="btnClrErr">Clear error</button></div>
+        <div class="muted" style="font-size:12px">Free drive: push the robot by hand (needs a correct payload). In T1 keep the enabling switch pressed for every motion.</div>
+      </div>
+    </div>
+
+    <!-- ===================== PROGRAM ===================== -->
+    <div class="tab" id="tab-prog">
+      <div class="row" style="margin-top:8px">
+        <input id="progName" type="text" style="flex:1" title="Program name">
+        <select id="exSel"><option value="">Examples&hellip;</option></select>
+      </div>
+      <div class="row">
+        <button id="btnNew">New</button><button id="btnSave" title="Download as .json file">Save file</button><button id="btnOpen">Open file</button>
+        <input type="file" id="fileIn" accept=".json" hidden>
+      </div>
+      <div class="row addbar"><span class="muted">Add step (uses the current position):</span>
+        <button data-add="PTP_J" title="PTP with joint angles">PTP joints</button><button data-add="PTP_C" title="PTP to a Cartesian pose">PTP</button>
+        <button data-add="LIN">LIN</button><button data-add="CIRC">CIRC</button><button data-add="LIN_REL">LIN REL</button><button data-add="WAIT">WAIT</button>
+      </div>
+      <div class="steps" id="steps"></div>
+      <div class="stepEdit" id="stepEdit"></div>
+      <div class="runbar">
+        <span>Loops</span><input id="loops" type="number" value="1" min="0" max="999" title="0 = repeat until STOP">
+        <label title="Pause before every step"><input type="checkbox" id="stepMode"> step by step</label>
+        <button id="btnSimRun" class="primary">&#9654; Simulate</button>
+        <button id="btnCont" hidden>Continue &#9656;</button>
+        <button id="btnRealRun" class="danger realOnly">&#9654; Run on REAL robot</button>
+      </div>
+      <div class="msg" id="progMsg"></div>
+    </div>
+
+    <!-- ===================== LEARN ===================== -->
+    <div class="tab" id="tab-learn">
+      <div class="lcard wide"><div>
+        <h4>Welcome! How to work with this pendant</h4>
+        <ol>
+          <li><b>Blue = SIMULATION.</b> Nothing you do here moves the robot. Try everything.</li>
+          <li><b>Jog</b> tab: move the virtual robot joint by joint or in straight lines.</li>
+          <li><b>Program</b> tab: add steps (PTP, LIN, CIRC&hellip;) &ndash; each new step stores the current position (&ldquo;teaching&rdquo;).</li>
+          <li>Press <b>Simulate</b> and watch the path. Fix red steps.</li>
+          <li>Switch to <b>REAL ROBOT</b> (the page turns <b>green</b>), lower the speed to 10&ndash;20 %, keep the E-STOP in reach and press <b>Run on REAL robot</b>.</li>
+        </ol>
+      </div></div>
+
+      <div class="lcard"><svg viewBox="0 0 110 70"><line x1="15" y1="60" x2="95" y2="60" stroke="#d64541" stroke-width="3"/><line x1="15" y1="60" x2="15" y2="8" stroke="#2a86da" stroke-width="3"/><line x1="15" y1="60" x2="45" y2="42" stroke="#2e9d48" stroke-width="3"/><text x="98" y="64" font-size="10">X</text><text x="9" y="8" font-size="10">Z</text><text x="47" y="42" font-size="10">Y</text></svg>
+        <div><h4>Coordinates &amp; the TCP</h4>
+        <p>The <b>world frame</b> sits in the robot base: <b style="color:#d64541">X</b> forward, <b style="color:#2e9d48">Y</b> left, <b style="color:#2a86da">Z</b> up. The <b>TCP</b> (tool centre point) is the point of the tool that is programmed.</p>
+        <p>A <b>pose</b> = X Y Z in mm + A B C in degrees (rotations about Z, Y, X). The iiwa has <b>7 joints</b> (A1&hellip;A7) &ndash; one more than needed, so the elbow can move while the tool stays still.</p></div></div>
+
+      <div class="lcard"><svg viewBox="0 0 110 70"><path d="M12 55 Q 55 -5 98 55" fill="none" stroke="#8e5bd0" stroke-width="3" stroke-dasharray="6 4"/><circle cx="12" cy="55" r="5" fill="#16324a"/><circle cx="98" cy="55" r="5" fill="#16324a"/></svg>
+        <div><h4>PTP &ndash; point to point</h4>
+        <p>All joints move at once and arrive together. <b>Fastest</b> and almost always possible, but the tool path is a <b>curve</b> you do not control. Use it in free space and as the <b>first step</b> of every program.</p>
+        <button data-demo="ptplin">Try: PTP vs LIN</button></div></div>
+
+      <div class="lcard"><svg viewBox="0 0 110 70"><line x1="12" y1="55" x2="98" y2="15" stroke="#2e9d48" stroke-width="3"/><circle cx="12" cy="55" r="5" fill="#16324a"/><circle cx="98" cy="15" r="5" fill="#16324a"/></svg>
+        <div><h4>LIN &ndash; straight line</h4>
+        <p>The tool moves on a <b>straight line</b> with constant speed (mm/s). Use it close to parts, for approaching, inserting, gluing. It can fail if the line leaves the workspace or passes a <b>singularity</b>.</p>
+        <button data-demo="square">Try: draw a square</button></div></div>
+
+      <div class="lcard"><svg viewBox="0 0 110 70"><path d="M15 55 A 42 42 0 0 1 95 55" fill="none" stroke="#e08a00" stroke-width="3"/><circle cx="15" cy="55" r="5" fill="#16324a"/><circle cx="55" cy="14" r="5" fill="#fff" stroke="#16324a" stroke-width="2"/><circle cx="95" cy="55" r="5" fill="#16324a"/></svg>
+        <div><h4>CIRC &ndash; circular arc</h4>
+        <p>From the current point <b>through an auxiliary point</b> (hollow) to the end point. The three points must not lie on one line. A full circle = two CIRC steps.</p>
+        <button data-demo="circle">Try: draw a circle</button></div></div>
+
+      <div class="lcard"><svg viewBox="0 0 110 70"><rect x="40" y="8" width="30" height="12" fill="#7d8590"/><line x1="55" y1="20" x2="55" y2="58" stroke="#148f8f" stroke-width="3"/><polygon points="49,50 61,50 55,60" fill="#148f8f"/><rect x="35" y="60" width="40" height="6" fill="#e08a00"/></svg>
+        <div><h4>LIN REL &ndash; relative move</h4>
+        <p>A straight line <b>relative to the tool</b>: &ldquo;Z +100 mm&rdquo; moves 100 mm along the tool axis, wherever the tool is. Perfect for approach and retreat in pick &amp; place.</p>
+        <button data-demo="pick">Try: pick &amp; place</button></div></div>
+
+      <div class="lcard"><svg viewBox="0 0 110 70"><polyline points="10,60 70,60 70,10" fill="none" stroke="#bbb" stroke-width="2" stroke-dasharray="4 3"/><path d="M10 60 L50 60 Q70 60 70 40 L70 10" fill="none" stroke="#2e9d48" stroke-width="3"/><circle cx="70" cy="60" r="20" fill="none" stroke="#e08a00" stroke-dasharray="3 3"/></svg>
+        <div><h4>Blending (approximation)</h4>
+        <p><b>Blend 0</b> = the robot stops exactly at the point. <b>Blend &gt; 0 mm</b> = it starts the next motion earlier and rounds the corner &ndash; smoother and faster, but it does not touch the point.</p>
+        <button data-demo="blend">Try: square with blending</button></div></div>
+
+      <div class="lcard wide"><div><h4>Speed</h4>
+        <p>Real speed = <b>step speed %</b> &times; <b>configured speed</b> (Developer tab: joint velocity, Cartesian velocity) &times; <b>override</b> (slider on top). In T1 mode the KUKA safety limits the tool to 250 mm/s anyway.</p>
+        <p>After <b>Simulate</b> the program tab shows the <b>cycle time</b> &ndash; try making a program faster with higher speed and blending.</p></div></div>
+
+      <div class="lcard"><svg viewBox="0 0 110 70"><circle cx="20" cy="62" r="6" fill="#7d8590"/><circle cx="20" cy="62" r="50" fill="none" stroke="#d64541" stroke-dasharray="4 3"/><line x1="20" y1="62" x2="100" y2="20" stroke="#16324a" stroke-width="2"/><circle cx="100" cy="20" r="5" fill="#d64541"/><text x="76" y="62" font-size="20" fill="#d64541">&#10007;</text></svg>
+        <div><h4>Reach &amp; singularities</h4>
+        <p>The arm reaches about <b>0.8 m</b> from its shoulder. Points outside cannot be reached. A <b>singularity</b> is a pose where the arm is stretched or two axes line up &ndash; a LIN through it would need infinite joint speed, so the robot stops with an error. PTP is not affected.</p>
+        <button data-demo="reach">Try: out of reach</button></div></div>
+
+      <div class="lcard wide"><div><h4>Safety on the real robot</h4>
+        <ul>
+          <li>The <b>green</b> page means: the real robot moves. Keep the <b>E-STOP</b> in reach and nobody inside the fence/workspace.</li>
+          <li>In T1 hold the <b>enabling switch</b> on the SmartPad; releasing it stops the robot.</li>
+          <li>Start with <b>10&ndash;20 % override</b>, watch the first run, then speed up.</li>
+          <li>The force stop (default <b>40 N</b>) stops a motion when the tool pushes harder than that.</li>
+          <li>After a collision the KUKA safety may ask you to move the robot free (KRF / CRR mode on the SmartPad) &ndash; this tool never changes those safety functions.</li>
+        </ul></div></div>
+
+      <div class="lcard wide"><div><h4>Exercises</h4>
+        <ol>
+          <li>Draw a <b>triangle</b> with one PTP and three LIN steps.</li>
+          <li>Build a <b>pick &amp; place</b>: PTP above the part, LIN REL down, WAIT 1 s, LIN REL up, PTP to the place position&hellip;</li>
+          <li>Draw a <b>circle</b> with two CIRC steps.</li>
+          <li>Make the square <b>faster</b>: compare the cycle time with blend 0 and blend 40 mm.</li>
+          <li>Find out which point is <b>too far</b> for the robot. What does the simulation say?</li>
+        </ol></div></div>
+    </div>
+
+    <!-- ===================== DEVELOPER ===================== -->
+    <div class="tab" id="tab-dev">
+      <div class="devbox lockedOnly">
+        <b>Developer mode is locked.</b>
+        <p class="muted" style="margin:4px 0">Changing speeds, accelerations, force control and limits, payload, TCP, free-drive parameters and ports needs the developer password. Students can still use everything else (and lower the speed override).</p>
+        <div class="row"><input type="password" id="devPw" placeholder="developer password" autocomplete="off"><button id="btnUnlock" class="primary">Unlock</button></div>
+      </div>
+      <div class="devbox devOnly">
+        <div class="row"><b>Developer mode ON</b><span class="muted" id="devLeft"></span><button id="btnLock" style="margin-left:auto">Lock</button></div>
+        <div class="muted" style="font-size:12px" id="devWhere"></div>
+      </div>
+      <div class="muted" style="font-size:12px" id="setNote"></div>
+      <div id="settingsForm"></div>
+      <div class="devOnly realOnly">
+        <h3>Command console <small>raw protocol, see README</small></h3>
+        <div id="conOut"></div>
+        <div class="row"><input type="text" id="conIn" style="flex:1" placeholder="e.g. GET_CONFIG"><button id="btnCon">Send</button></div>
+      </div>
+      <p class="muted" style="font-size:12px">The same settings are available on the SmartPad (process data <code>r2_*</code>, password field <i>ROS2 dev: Password</i>) and from ROS 2 (driver parameter <code>developer_password</code>). Safety configuration (KRF/CRR, collision detection, T1 limits) is never touched.</p>
+    </div>
+  </section>
+</main>
+<footer id="log"></footer>
+
+<div class="modal" id="modal"><div class="dialog" id="dialog"></div></div>
+
+<script>
+'use strict';
+// =====================================================================
+// constants (LBR iiwa 7 R800)
+// =====================================================================
+const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+const LIM_DEG = [170, 120, 170, 120, 170, 120, 175];
+const LIM = LIM_DEG.map(v => v * D2R);
+const VMAX = [98, 98, 100, 130, 140, 180, 180].map(v => v * D2R);
+const OFF = [157.5, 182.5, 210, 190, 210, 190, 81], FLANGE = 45;   // mm
+const AX = [[0,0,1],[0,1,0],[0,0,1],[0,-1,0],[0,0,1],[0,1,0],[0,0,1]];
+const HOME_DEG = [0, 20, 0, -80, 0, 80, 0];
+const DEV_HASH = '5ea9bba65a6051512021a669366acdf85b79253bec97948d47757ba4fa589b33';
+const DT = 0.02;                      // simulation time step (s)
+const CART = ['LIN', 'LIN_REL', 'CIRC'];
+const TYPE_COL = { PTP_J: '#8e5bd0', PTP_C: '#8e5bd0', LIN: '#2e9d48', CIRC: '#e08a00', LIN_REL: '#148f8f', WAIT: '#7d8590' };
+const TYPE_NAME = { PTP_J: 'PTP J', PTP_C: 'PTP', LIN: 'LIN', CIRC: 'CIRC', LIN_REL: 'LIN REL', WAIT: 'WAIT' };
+
+const SETTINGS = [
+  ['Speeds', [['joint_vel_rel', 'Joint velocity', '0..1', 0.01, 1, 0.2], ['joint_acc_rel', 'Joint acceleration', '0..1', 0.01, 1, 0.2],
+              ['cart_vel', 'Cartesian velocity', 'mm/s', 1, 1000, 100], ['cart_acc', 'Cartesian acceleration', 'mm/s²', 1, 2000, 200],
+              ['cart_ori_vel', 'Rotation velocity', 'rad/s', 0.01, 3, 0.5]]],
+  ['Force control', [['force_stop', 'Force stop threshold (0 = off)', 'N', 0, 500, 40], ['force_stop_axis', 'Force stop axis', '', ['all', 'x', 'y', 'z'], null, 'all'],
+              ['force_cap', 'Max extra force', 'N', 0, 300, 150], ['torque_cap', 'Max extra torque', 'Nm', 0, 40, 40]]],
+  ['Payload', [['payload_mass', 'Mass', 'kg', 0, 7, 0], ['payload_cog_x', 'Centre of mass X', 'mm', -1000, 1000, 0], ['payload_cog_y', 'Centre of mass Y', 'mm', -1000, 1000, 0],
+              ['payload_cog_z', 'Centre of mass Z', 'mm', -1000, 1000, 0], ['payload_jx', 'Inertia Jx', 'kgm²', 0, 10, 0], ['payload_jy', 'Inertia Jy', 'kgm²', 0, 10, 0], ['payload_jz', 'Inertia Jz', 'kgm²', 0, 10, 0]]],
+  ['Tool (TCP from flange)', [['tcp_x', 'X', 'mm', -2000, 2000, 0], ['tcp_y', 'Y', 'mm', -2000, 2000, 0], ['tcp_z', 'Z', 'mm', -2000, 2000, 0],
+              ['tcp_a', 'A (rot Z)', 'deg', -360, 360, 0], ['tcp_b', 'B (rot Y)', 'deg', -360, 360, 0], ['tcp_c', 'C (rot X)', 'deg', -360, 360, 0]]],
+  ['Free drive', [['freedrive_type', 'Type', '', ['impedance', 'handguiding'], null, 'impedance'], ['freedrive_stiffness', 'Stiffness', 'Nm/rad', 0, 300, 0],
+              ['freedrive_damping', 'Damping', '0.1..1', 0.1, 1, 0.7]]],
+  ['Streaming & network', [['servo_min_time', 'Servo min trajectory time', 's', 0.001, 1, 0.02], ['twist_max_lead', 'Twist max lead', 'mm', 1, 200, 20],
+              ['state_rate', 'State rate', 'Hz', 1, 500, 100], ['cmd_port', 'Command port (restart app)', '', 30000, 30010, 30001], ['state_port', 'State port (restart app)', '', 30000, 30010, 30002]]],
+];
+
+// =====================================================================
+// small math library (mm, rad, 3x3 row-major rotation matrices)
+// =====================================================================
+const $ = id => document.getElementById(id);
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const scl = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => Math.hypot(a[0], a[1], a[2]);
+const unit = a => { const n = norm(a) || 1; return scl(a, 1 / n); };
+const lerp3 = (a, b, s) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+function mm(A, B) { const C = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]; return C; }
+function mv(A, v) { return [A[0] * v[0] + A[1] * v[1] + A[2] * v[2], A[3] * v[0] + A[4] * v[1] + A[5] * v[2], A[6] * v[0] + A[7] * v[1] + A[8] * v[2]]; }
+function tr(A) { return [A[0], A[3], A[6], A[1], A[4], A[7], A[2], A[5], A[8]]; }
+function expR(w) {
+  const th = norm(w); if (th < 1e-12) return I3.slice();
+  const [x, y, z] = scl(w, 1 / th), c = Math.cos(th), s = Math.sin(th), v = 1 - c;
+  return [c + x * x * v, x * y * v - z * s, x * z * v + y * s, y * x * v + z * s, c + y * y * v, y * z * v - x * s, z * x * v - y * s, z * y * v + x * s, c + z * z * v];
+}
+function logR(R) {
+  const th = Math.acos(clamp((R[0] + R[4] + R[8] - 1) / 2, -1, 1));
+  if (th < 1e-9) return [0, 0, 0];
+  if (th > Math.PI - 1e-3) {
+    let x = Math.sqrt(Math.max(0, (R[0] + 1) / 2)), y = Math.sqrt(Math.max(0, (R[4] + 1) / 2)), z = Math.sqrt(Math.max(0, (R[8] + 1) / 2));
+    const sg = v => (v < 0 ? -1 : 1);
+    if (x >= y && x >= z) { y *= sg(R[1] + R[3]); z *= sg(R[2] + R[6]); }
+    else if (y >= z) { x *= sg(R[1] + R[3]); z *= sg(R[5] + R[7]); }
+    else { x *= sg(R[2] + R[6]); y *= sg(R[5] + R[7]); }
+    return scl(unit([x, y, z]), th);
+  }
+  const k = th / (2 * Math.sin(th));
+  return [(R[7] - R[5]) * k, (R[2] - R[6]) * k, (R[3] - R[1]) * k];
+}
+const Rx = t => { const c = Math.cos(t), s = Math.sin(t); return [1, 0, 0, 0, c, -s, 0, s, c]; };
+const Ry = t => { const c = Math.cos(t), s = Math.sin(t); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
+const Rz = t => { const c = Math.cos(t), s = Math.sin(t); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
+const abcR = (a, b, c) => mm(mm(Rz(a), Ry(b)), Rx(c));              // KUKA A,B,C = Z, Y', X''
+const rAbc = R => [Math.atan2(R[3], R[0]), Math.atan2(-R[6], Math.hypot(R[0], R[3])), Math.atan2(R[7], R[8])];
+const pmul = (A, B) => ({ p: add(A.p, mv(A.R, B.p)), R: mm(A.R, B.R) });
+const poseFromArr = a => ({ p: [+a[0], +a[1], +a[2]], R: abcR(a[3] * D2R, a[4] * D2R, a[5] * D2R) });   // mm, deg
+const poseToArr = P => { const r = rAbc(P.R); return [P.p[0], P.p[1], P.p[2], r[0] * R2D, r[1] * R2D, r[2] * R2D]; };
+const slerpR = (R0, R1, s) => mm(R0, expR(scl(logR(mm(tr(R0), R1)), s)));
+const deg = q => q.map(v => v * R2D), rad = q => q.map(v => v * D2R);
+
+// =====================================================================
+// kinematics
+// =====================================================================
+const AXR = AX.map(a => t => expR(scl(a, t)));
+function fk(q, tcp) {
+  let R = I3, p = [0, 0, 0]; const J = [];
+  for (let i = 0; i < 7; i++) { p = add(p, mv(R, [0, 0, OFF[i]])); J.push({ p, z: mv(R, AX[i]) }); R = mm(R, AXR[i](q[i])); }
+  const fl = { p: add(p, mv(R, [0, 0, FLANGE])), R };
+  return { J, fl, tcp: tcp ? pmul(fl, tcp) : fl };
+}
+function solve6(A, b) {
+  const M = A.map((r, i) => r.concat([b[i]]));
+  for (let c = 0; c < 6; c++) {
+    let p = c; for (let r = c + 1; r < 6; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    const t = M[c]; M[c] = M[p]; M[p] = t;
+    const d = M[c][c] || 1e-12;
+    for (let r = 0; r < 6; r++) { if (r === c) continue; const f = M[r][c] / d; if (f) for (let k = c; k <= 6; k++) M[r][k] -= f * M[c][k]; }
+  }
+  return M.map((r, i) => r[6] / (r[i] || 1e-12));
+}
+function jac(f) {
+  const J = [[], [], [], [], [], []];
+  for (let i = 0; i < 7; i++) {
+    const z = f.J[i].z, v = cross(z, scl(sub(f.tcp.p, f.J[i].p), 0.001));
+    J[0][i] = v[0]; J[1][i] = v[1]; J[2][i] = v[2]; J[3][i] = z[0]; J[4][i] = z[1]; J[5][i] = z[2];
+  }
+  return J;
+}
+/** damped least squares IK; o: iters, ref (null-space target), kn, accP (mm), accO (rad) */
+function ik(T, seed, tcp, o = {}) {
+  const it = o.iters || 80, ref = o.ref || seed, kn = o.kn == null ? 0.05 : o.kn;
+  let q = seed.slice(), pe = 1e9, oe = 1e9;
+  for (let k = 0; k <= it; k++) {
+    const f = fk(q, tcp);
+    let ep = scl(sub(T.p, f.tcp.p), 0.001), eo = logR(mm(T.R, tr(f.tcp.R)));
+    pe = norm(ep) * 1000; oe = norm(eo);
+    if (pe < 0.05 && oe < 5e-4) return { q, ok: true, pe, oe };
+    if (k === it) break;
+    const np = norm(ep); if (np > 0.05) ep = scl(ep, 0.05 / np);
+    const no = norm(eo); if (no > 0.3) eo = scl(eo, 0.3 / no);
+    const J = jac(f), e = ep.concat(eo), A = [];
+    for (let i = 0; i < 6; i++) { A.push([]); for (let j = 0; j < 6; j++) { let s = 0; for (let c = 0; c < 7; c++) s += J[i][c] * J[j][c]; A[i].push(s + (i === j ? 4e-4 : 0)); } }
+    const y = solve6(A, e), dq = new Array(7).fill(0);
+    for (let c = 0; c < 7; c++) for (let i = 0; i < 6; i++) dq[c] += J[i][c] * y[i];
+    // null space: stay close to the reference pose and away from joint limits
+    const z = q.map((v, c) => kn * (ref[c] - v) - (Math.abs(v) > LIM[c] * 0.85 ? Math.sign(v) * (Math.abs(v) - LIM[c] * 0.85) * 0.2 : 0));
+    const Jz = J.map(row => row.reduce((s, a, c) => s + a * z[c], 0)), yz = solve6(A, Jz);
+    for (let c = 0; c < 7; c++) { let s = 0; for (let i = 0; i < 6; i++) s += J[i][c] * yz[i]; dq[c] += z[c] - s; }
+    const m = Math.max(...dq.map(Math.abs)); if (m > 0.25) for (let c = 0; c < 7; c++) dq[c] *= 0.25 / m;
+    for (let c = 0; c < 7; c++) q[c] = clamp(q[c] + dq[c], -LIM[c] * 0.999, LIM[c] * 0.999);
+  }
+  return { q, ok: pe < (o.accP || 0.1) && oe < (o.accO || 1e-3), pe, oe };
+}
+function ikBest(T, q, tcp) {
+  const home = rad(HOME_DEG), az = Math.atan2(T.p[1], T.p[0]);
+  const seeds = [q, home.map((v, i) => (i === 0 ? clamp(az, -LIM[0] * 0.95, LIM[0] * 0.95) : v)), home];
+  let best = null, bd = 1e9;
+  for (const s of seeds) {
+    const r = ik(T, s, tcp, { iters: 300, ref: s, kn: 0.05 });
+    if (r.ok) { const d = r.q.reduce((a, v, c) => a + Math.abs(v - q[c]), 0); if (d < bd) { bd = d; best = r.q; } }
+  }
+  return best;
+}
+
+// =====================================================================
+// application state
+// =====================================================================
+const S = {
+  mode: 'sim', st: null, server: location.protocol.startsWith('http'),
+  simQ: rad(HOME_DEG), simSet: {}, override: 1,
+  prog: null, sel: -1, version: 0, simOk: null,
+  plan: null, planPts: [], curStep: -1, trail: [], showTrail: true,
+  ghostQ: null, ghostUntil: 0, devLocal: false, devUntil: 0, lastProgResult: '', stepMode: false,
+};
+SETTINGS.forEach(g => g[1].forEach(s => { S.simSet[s[0]] = s[5]; }));
+
+function robotState() { return S.st && S.st.connected && S.st.state ? S.st.state : null; }
+function connected() { return !!(S.st && S.st.connected && S.st.link_ok); }
+/** settings used for planning: robot settings in REAL mode, local ones in simulation */
+function cfgRaw() { return (S.mode === 'real' && S.st && S.st.settings && 'cart_vel' in S.st.settings) ? S.st.settings : S.simSet; }
+function cfg() {
+  const s = cfgRaw(), n = k => { const v = parseFloat(s[k]); return isFinite(v) ? v : parseFloat(S.simSet[k]); };
+  return { jv: n('joint_vel_rel'), ja: n('joint_acc_rel'), cv: n('cart_vel'), ca: n('cart_acc'), ov: n('cart_ori_vel'),
+    tcp: { p: [n('tcp_x'), n('tcp_y'), n('tcp_z')], R: abcR(n('tcp_a') * D2R, n('tcp_b') * D2R, n('tcp_c') * D2R) } };
+}
+/** joint angles of the robot shown as "the robot": real robot in REAL mode, else the simulation */
+function curQ() { if (S.mode === 'real') { const r = robotState(); return r ? r.q.slice() : null; } return S.simQ.slice(); }
+function startQ() { return curQ() || S.simQ.slice(); }
+/** settings that change the path / speed of a program */
+function settingsSig() {
+  const s = cfgRaw();
+  return ['joint_vel_rel', 'joint_acc_rel', 'cart_vel', 'cart_acc', 'cart_ori_vel', 'tcp_x', 'tcp_y', 'tcp_z', 'tcp_a', 'tcp_b', 'tcp_c']
+    .map(k => (+s[k]).toFixed(4)).join(',');
+}
+/** 'Run on REAL robot' is allowed only if the current program was simulated in REAL mode,
+    from where the robot stands now, with the robot's current settings. */
+function simOkNow() {
+  const o = S.simOk, q = curQ();
+  return !!(o && S.mode === 'real' && o.mode === 'real' && o.version === S.version && o.sig === settingsSig()
+    && q && o.q.every((v, i) => Math.abs(v - q[i]) < 0.02));
+}
+function isDev() { return S.mode === 'real' ? !!(S.st && S.st.dev) : (S.devLocal && Date.now() < S.devUntil); }
+
+// =====================================================================
+// log + api
+// =====================================================================
+function log(msg, cls = '') {
+  const d = document.createElement('div'); d.className = cls;
+  d.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+  const L = $('log'); L.prepend(d); while (L.childNodes.length > 150) L.lastChild.remove();
+}
+// id of this browser window: developer mode on the server belongs to the window that unlocked it
+const CLIENT_ID = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+const HDR = { 'Content-Type': 'application/json', 'X-Pendant': '1', 'X-Client': CLIENT_ID };
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const maskPw = line => (/^\s*dev_login\b/i.test(line) ? 'DEV_LOGIN ******' : line);
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? { cache: 'no-store', headers: { 'X-Client': CLIENT_ID } } :
+    { method: 'POST', headers: HDR, body: JSON.stringify(body) });
+  return r.json();
+}
+async function cmd(line, quiet) {
+  const shown = maskPw(line);
+  if (!S.server) { log('No pendant server - start web_pendant.py to use the real robot', 'err'); return { ok: false, reply: 'no server' }; }
+  try {
+    const r = await api('/api/cmd', { line });
+    if (!r.ok) log(shown + '  ->  ' + r.reply, 'err'); else if (!quiet) log(shown + '  ->  OK ' + r.reply, 'ok');
+    return r;
+  } catch (e) { log('pendant server not reachable', 'err'); return { ok: false, reply: String(e) }; }
+}
+
+// =====================================================================
+// motion planner (simulation). Produces frames every DT seconds.
+// =====================================================================
+function circle(A, B, C) {
+  const ab = sub(B, A), ac = sub(C, A), n = cross(ab, ac), nn = norm(n);
+  if (nn < 1e-6 || nn < 1e-3 * norm(ab) * norm(ac)) return null;
+  const ctr = add(A, scl(add(scl(cross(n, ab), dot(ac, ac)), scl(cross(ac, n), dot(ab, ab))), 1 / (2 * nn * nn)));
+  const r = norm(sub(A, ctr)), u = unit(sub(A, ctr)), v = cross(unit(n), u);
+  const d = sub(C, ctr); let ang = Math.atan2(dot(d, v), dot(d, u)); if (ang <= 0) ang += 2 * Math.PI;
+  return { ctr, r, u, v, ang };
+}
+function segAt(sg, s) {
+  let p;
+  if (sg.type === 'CIRC') { const a = sg.ang * s; p = add(sg.ctr, add(scl(sg.u, sg.r * Math.cos(a)), scl(sg.v, sg.r * Math.sin(a)))); }
+  else p = lerp3(sg.P0, sg.P1, s);
+  return { p, R: slerpR(sg.R0, sg.R1, s) };
+}
+function jointSeg(q0, q1, sp, C, step, out) {
+  const jv = clamp(C.jv * sp, 0.01, 1), ja = clamp(C.ja, 0.01, 1); let T = 0;
+  for (let c = 0; c < 7; c++) { const d = Math.abs(q1[c] - q0[c]); T = Math.max(T, 1.875 * d / (VMAX[c] * jv), Math.sqrt(5.77 * d / (VMAX[c] * 4 * ja))); }
+  const n = Math.max(1, Math.ceil(T / DT));
+  for (let f = 1; f <= n; f++) { const x = f / n, s = x * x * x * (10 - 15 * x + 6 * x * x); out.frames.push({ q: q0.map((v, c) => v + (q1[c] - v) * s), s: step }); }
+}
+const SING_MSG = 'The robot cannot follow this path: a point is out of reach, at a joint limit or too close to a singularity (arm stretched / axes in line). Use PTP, change the points or the orientation.';
+function sampleChain(chain, q0, C, out) {
+  const n = chain.length, a = new Array(n).fill(0), b = new Array(n).fill(1), rb = new Array(n).fill(0);
+  for (let k = 0; k < n - 1; k++) {
+    const A = chain[k], B = chain[k + 1];
+    if (!(A.blend > 0) || A.L < 1 || B.L < 1) continue;
+    const r = Math.min(A.blend, A.L * 0.5, B.L * 0.5); rb[k] = r; b[k] = 1 - r / A.L; a[k + 1] = r / B.L;
+  }
+  const K = C.cv / Math.max(1e-3, C.ov);          // mm per rad: orientation speed limit
+  const G = [], stops = [];
+  for (let k = 0; k < n; k++) {
+    const sg = chain[k], span = b[k] - a[k], vmax = Math.max(1, C.cv * sg.speed);
+    const m = Math.max(2, Math.ceil(Math.max(sg.L * span, sg.angR * span * K) / 2));
+    for (let j = (k === 0 ? 0 : 1); j <= m; j++) { const P = segAt(sg, a[k] + span * j / m); G.push({ p: P.p, R: P.R, v: vmax, s: sg.step }); }
+    if (k < n - 1 && rb[k] > 0) {
+      const P0 = G[G.length - 1], B = chain[k + 1], P2 = segAt(B, a[k + 1]), m2 = Math.max(4, Math.ceil(rb[k]));
+      const vb = Math.min(vmax, Math.max(1, C.cv * B.speed));
+      for (let j = 1; j <= m2; j++) {
+        const t = j / m2, p = add(add(scl(P0.p, (1 - t) * (1 - t)), scl(sg.P1, 2 * t * (1 - t))), scl(P2.p, t * t));
+        G.push({ p, R: slerpR(P0.R, P2.R, t), v: vb, s: sg.step, blend: true });
+      }
+    } else if (k < n - 1) stops.push(G.length - 1);
+  }
+  const N = G.length, e = new Array(N).fill(0), v = G.map(g => g.v), t = new Array(N).fill(0);
+  for (let i = 1; i < N; i++) e[i] = Math.hypot(norm(sub(G[i].p, G[i - 1].p)), norm(logR(mm(tr(G[i - 1].R), G[i].R))) * K);
+  v[0] = 0; v[N - 1] = 0; stops.forEach(i => { v[i] = 0; });
+  for (let i = 1; i < N; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] * v[i - 1] + 2 * C.ca * e[i]));
+  for (let i = N - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * C.ca * e[i + 1]));
+  for (let i = 1; i < N; i++) { const vs = v[i - 1] + v[i]; t[i] = t[i - 1] + (vs > 1e-9 ? 2 * e[i] / vs : 0); }
+  const Tt = t[N - 1], nF = Math.max(1, Math.ceil(Tt / DT));
+  let q = q0.slice(), idx = 1;
+  for (let f = 1; f <= nF; f++) {
+    const tt = Math.min(Tt, f * DT);
+    while (idx < N - 1 && t[idx] < tt) idx++;
+    const g0 = G[idx - 1], g1 = G[idx], w = t[idx] > t[idx - 1] ? clamp((tt - t[idx - 1]) / (t[idx] - t[idx - 1]), 0, 1) : 1;
+    const r = ik({ p: lerp3(g0.p, g1.p, w), R: slerpR(g0.R, g1.R, w) }, q, C.tcp, { iters: 40, ref: q, kn: 0, accP: 1, accO: 0.01 });
+    if (!r.ok) { out.errors[g1.s] = SING_MSG; return null; }
+    for (let c = 0; c < 7; c++) if (Math.abs(r.q[c] - q[c]) / DT > VMAX[c] * 1.05) {
+      out.errors[g1.s] = `Joint A${c + 1} would have to turn faster than its maximum here - the path passes too close to a singularity. The real robot would stop with an error. Use PTP, another path or a lower speed.`;
+      return null;
+    }
+    q = r.q; out.frames.push({ q: q.slice(), s: g1.s });
+  }
+  return q;
+}
+function planProgram(steps, q0, C) {
+  const out = { frames: [], errors: {}, warn: {}, targets: [], aux: [] };
+  let q = q0.slice(), cur = fk(q, C.tcp).tcp, chain = [];
+  const flush = () => { if (!chain.length) return true; const r = sampleChain(chain, q, C, out); chain = []; if (!r) return false; q = r; return true; };
+  if (steps.length && CART.includes(steps[0].type)) out.warn[0] = 'Tip: start a program with a PTP step, so the start position is always the same.';
+  for (let i = 0; i < steps.length; i++) {
+    const st = steps[i];
+    if (st.type === 'WAIT') {
+      if (!flush()) break;
+      const n = Math.round(clamp(+st.t || 0, 0, 3600) / DT); for (let k = 0; k < n; k++) out.frames.push({ q: q.slice(), s: i });
+      out.targets[i] = cur.p; continue;
+    }
+    if (st.type === 'PTP_J' || st.type === 'PTP_C') {
+      if (!flush()) break;
+      let qt;
+      if (st.type === 'PTP_J') {
+        qt = rad(st.q); const bad = qt.findIndex((v, c) => Math.abs(v) > LIM[c]);
+        if (bad >= 0) { out.errors[i] = `A${bad + 1} = ${(+st.q[bad]).toFixed(1)}° is outside the joint limit ±${LIM_DEG[bad]}°`; break; }
+      } else {
+        qt = ikBest(poseFromArr(st.p), q, C.tcp);
+        if (!qt) { out.errors[i] = 'This pose cannot be reached (too far away, too close to the base or blocked by a joint limit).'; break; }
+      }
+      jointSeg(q, qt, clamp(st.speed / 100, 0.01, 1), C, i, out);
+      q = qt; cur = fk(q, C.tcp).tcp; out.targets[i] = cur.p; continue;
+    }
+    const T = st.type === 'LIN_REL' ? pmul(cur, poseFromArr(st.p)) : poseFromArr(st.p);
+    if (!ikBest(T, q, C.tcp)) { out.errors[i] = 'The end point of this step cannot be reached (too far away, too close to the base or blocked by a joint limit).'; break; }
+    const sg = { type: st.type, step: i, speed: clamp(st.speed / 100, 0.01, 1), blend: Math.max(0, +st.blend || 0), P0: cur.p, P1: T.p, R0: cur.R, R1: T.R };
+    if (st.type === 'CIRC') {
+      const c = circle(cur.p, st.aux, T.p);
+      if (!c) { out.errors[i] = 'Start, auxiliary and end point lie on one line (or are the same) - no circle possible. Move the auxiliary point.'; break; }
+      Object.assign(sg, c); out.aux[i] = st.aux.slice();
+    }
+    sg.L = st.type === 'CIRC' ? sg.r * sg.ang : norm(sub(T.p, cur.p));
+    sg.angR = norm(logR(mm(tr(cur.R), T.R)));
+    if (sg.L < 0.05 && sg.angR < 1e-4) out.warn[i] = 'The tool is already at this point - this step does nothing.';
+    chain.push(sg); cur = T; out.targets[i] = T.p;
+    const nx = steps[i + 1];
+    if (!(sg.blend > 0) || !nx || !CART.includes(nx.type)) { if (!flush()) break; }
+  }
+  if (!Object.keys(out.errors).length) flush();
+  out.end = q; out.time = out.frames.length * DT;
+  return out;
+}
+
+// =====================================================================
+// simulation executor
+// =====================================================================
+let RUN = null;
+function startSim(steps, { loops = 1, isProgram = false } = {}) {
+  stopSim(true);
+  const q0 = startQ(), pl = planProgram(steps, q0, cfg());
+  if (isProgram) { S.plan = pl; buildPlanPts(); renderSteps(); }
+  const ek = Object.keys(pl.errors);
+  if (ek.length) { const i = +ek[0]; log(`Step ${isProgram ? i + 1 : ''}: ${pl.errors[i]}`.replace('Step : ', ''), 'err'); if (isProgram) { S.sel = i; renderSteps(); } return false; }
+  if (!pl.frames.length) { log('Nothing to do - the robot is already there', 'warn'); return false; }
+  S.simQ = q0.slice();
+  RUN = { steps, pl, t: 0, loops, loop: 1, isProgram, paused: false, last: -1, q0: q0.slice() };
+  if (isProgram) { S.trail = []; log(`Simulation started: ${steps.length} steps, cycle time ≈ ${pl.time.toFixed(1)} s`, 'ok'); }
+  updateRunButtons();
+  return true;
+}
+function stopSim(silent) {
+  if (!RUN) return;
+  const wasProg = RUN.isProgram; RUN = null; S.curStep = -1;
+  if (S.mode === 'real') S.ghostUntil = performance.now() + 1500;
+  if (!silent && wasProg) log('Simulation stopped', 'warn');
+  updateRunButtons(); renderSteps(); schedulePlan();
+}
+function tickSim(dt) {
+  if (!RUN || RUN.paused) return;
+  RUN.t += dt * S.override;
+  const F = RUN.pl.frames, i = Math.floor(RUN.t / DT);
+  if (i >= F.length) {
+    S.simQ = F[F.length - 1].q.slice();
+    if (RUN.isProgram && (RUN.loops === 0 || RUN.loop < RUN.loops)) {
+      const pl = planProgram(RUN.steps, S.simQ, cfg());
+      if (Object.keys(pl.errors).length) { log('Next loop not possible: ' + Object.values(pl.errors)[0], 'err'); stopSim(true); return; }
+      RUN.loop++; RUN.pl = pl; RUN.t = 0; return;
+    }
+    const prog = RUN.isProgram, cyc = RUN.pl.time, startQ0 = RUN.q0;
+    RUN = null; S.curStep = -1;
+    if (prog) {
+      S.simOk = { version: S.version, mode: S.mode, sig: settingsSig(), q: startQ0 };
+      log(`Simulation finished OK (cycle time ${cyc.toFixed(1)} s).` + (S.mode === 'real' ? ' You may now run it on the real robot.' : ''), 'ok');
+    }
+    if (S.mode === 'real') S.ghostUntil = performance.now() + 1500;
+    updateRunButtons(); renderSteps(); schedulePlan();
+    return;
+  }
+  const fr = F[i];
+  if (RUN.isProgram && S.stepMode && fr.s !== RUN.last && RUN.last >= 0) {
+    RUN.paused = true; RUN.t = i * DT; RUN.last = fr.s; S.curStep = fr.s;
+    log(`Paused before step ${fr.s + 1} (${TYPE_NAME[RUN.steps[fr.s].type]}) - press Continue`);
+    updateRunButtons(); renderSteps(); return;
+  }
+  if (RUN.isProgram && fr.s !== S.curStep) { S.curStep = fr.s; renderSteps(); }
+  RUN.last = fr.s; S.simQ = fr.q.slice();
+  if (S.showTrail && (RUN.isProgram || S.mode === 'sim')) {
+    const p = fk(S.simQ, cfg().tcp).tcp.p, l = S.trail[S.trail.length - 1];
+    if (!l || norm(sub(l, p)) > 1.5) { S.trail.push(p); if (S.trail.length > 6000) S.trail.shift(); }
+  }
+}
+
+// =====================================================================
+// 3D view (plain canvas, no external libraries -> works offline)
+// =====================================================================
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 100, H = 100, B = null;
+const cam = { yaw: -0.75, pitch: 0.38, dist: 2900, tgt: [250, 0, 520] };
+const VIEWS = { iso: [-0.75, 0.38], front: [0, 0.05], side: [-Math.PI / 2, 0.05], top: [-Math.PI / 2, 1.55] };
+function resize() {
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  W = Math.max(50, r.width); H = Math.max(50, r.height);
+  cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+function basis() {
+  const cp = Math.cos(cam.pitch), eye = add(cam.tgt, scl([cp * Math.cos(cam.yaw), cp * Math.sin(cam.yaw), Math.sin(cam.pitch)], cam.dist));
+  const f = unit(sub(cam.tgt, eye)), r = unit(cross(f, [0, 0, 1])), u = cross(r, f);
+  return { eye, f, r, u, fl: Math.min(W * 1.25, H * 1.45) };
+}
+function P(p) {
+  const d = sub(p, B.eye), z = dot(d, B.f); if (z < 50) return null;
+  return { x: W / 2 + dot(d, B.r) * B.fl / z, y: H / 2 - dot(d, B.u) * B.fl / z, z, k: B.fl / z };
+}
+function line3(a, b) { const A = P(a), C = P(b); if (!A || !C) return; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(C.x, C.y); ctx.stroke(); }
+function poly3(pts) { ctx.beginPath(); let pen = false; for (const p of pts) { const A = P(p); if (!A) { pen = false; continue; } if (pen) ctx.lineTo(A.x, A.y); else ctx.moveTo(A.x, A.y); pen = true; } ctx.stroke(); }
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const m = v => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f);
+  return `rgb(${m(r)},${m(g)},${m(b)})`;
+}
+function drawRobot(q, alpha, tcp) {
+  const f = fk(q, tcp), J = f.J.map(j => j.p), prims = [];
+  const link = (a, b, r, col) => prims.push({ kind: 'c', a, b, r, col, z: (P(a) || { z: 0 }).z / 2 + (P(b) || { z: 0 }).z / 2 });
+  const disc = (p, r, col) => prims.push({ kind: 'd', p, r, col, z: (P(p) || { z: 0 }).z - 1 });
+  link([0, 0, 0], J[0], 115, '#6b7380');
+  link(J[0], J[1], 78, '#e6e9ed'); link(J[1], J[2], 72, '#e6e9ed'); link(J[2], J[3], 70, '#e6e9ed');
+  link(J[3], J[4], 66, '#e6e9ed'); link(J[4], J[5], 64, '#e6e9ed'); link(J[5], J[6], 56, '#e6e9ed');
+  link(J[6], f.fl.p, 46, '#59606b');
+  if (norm(sub(f.tcp.p, f.fl.p)) > 2) link(f.fl.p, f.tcp.p, 14, '#3b4048');
+  [1, 3, 5].forEach((i, k) => disc(J[i], [82, 74, 66][k], '#f39c32'));
+  [2, 4, 6].forEach((i, k) => disc(J[i], [72, 66, 58][k], '#9aa3ad'));
+  prims.sort((x, y) => y.z - x.z);
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round';
+  for (const pr of prims) {
+    if (pr.kind === 'c') {
+      const A = P(pr.a), C = P(pr.b); if (!A || !C) continue;
+      const w = pr.r * (A.k + C.k);
+      ctx.strokeStyle = shade(pr.col, -0.35); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(C.x, C.y); ctx.stroke();
+      ctx.strokeStyle = pr.col; ctx.lineWidth = w * 0.78; ctx.stroke();
+      let nx = -(C.y - A.y), ny = C.x - A.x; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl; if (ny > 0) { nx = -nx; ny = -ny; }
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = w * 0.16;
+      ctx.beginPath(); ctx.moveTo(A.x + nx * w * 0.2, A.y + ny * w * 0.2); ctx.lineTo(C.x + nx * w * 0.2, C.y + ny * w * 0.2); ctx.stroke();
+    } else {
+      const A = P(pr.p); if (!A) continue;
+      ctx.fillStyle = shade(pr.col, -0.3); ctx.beginPath(); ctx.arc(A.x, A.y, pr.r * A.k, 0, 7); ctx.fill();
+      ctx.fillStyle = pr.col; ctx.beginPath(); ctx.arc(A.x - pr.r * A.k * 0.08, A.y - pr.r * A.k * 0.08, pr.r * A.k * 0.8, 0, 7); ctx.fill();
+    }
+  }
+  // TCP frame
+  const t = f.tcp, R = t.R; ctx.lineWidth = 3;
+  [['#e53935', [R[0], R[3], R[6]]], ['#43a047', [R[1], R[4], R[7]]], ['#1e88e5', [R[2], R[5], R[8]]]].forEach(([c, ax]) => { ctx.strokeStyle = c; line3(t.p, add(t.p, scl(ax, 90))); });
+  ctx.restore();
+  return f;
+}
+function draw() {
+  B = basis();
+  const css = getComputedStyle(document.body), g = css.getPropertyValue('--grid').trim();
+  const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, css.getPropertyValue('--view1')); bg.addColorStop(1, css.getPropertyValue('--view2'));
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  // floor grid + reach circle
+  ctx.lineWidth = 1; ctx.strokeStyle = `rgba(${g},0.18)`;
+  for (let x = -1000; x <= 1000; x += 100) { line3([x, -1000, 0], [x, 1000, 0]); line3([-1000, x, 0], [1000, x, 0]); }
+  ctx.setLineDash([6, 6]); ctx.strokeStyle = `rgba(${g},0.5)`;
+  const circ = []; for (let a = 0; a <= 64; a++) circ.push([820 * Math.cos(a / 64 * 2 * Math.PI), 820 * Math.sin(a / 64 * 2 * Math.PI), 0]); poly3(circ);
+  ctx.setLineDash([]);
+  const lp = P([820 * 0.7, -820 * 0.7, 0]); if (lp) { ctx.fillStyle = `rgba(${g},0.8)`; ctx.font = '11px sans-serif'; ctx.fillText('reach ≈ 0.8 m', lp.x + 4, lp.y); }
+  // world axes
+  ctx.lineWidth = 3; ctx.font = 'bold 12px sans-serif';
+  [['#e53935', [250, 0, 0], 'X'], ['#43a047', [0, 250, 0], 'Y'], ['#1e88e5', [0, 0, 250], 'Z']].forEach(([c, v, l]) => {
+    ctx.strokeStyle = c; line3([0, 0, 1], v); const A = P(v); if (A) { ctx.fillStyle = c; ctx.fillText(l, A.x + 4, A.y - 2); }
+  });
+  const tcp = cfg().tcp;
+  // planned path coloured by motion type
+  if (S.planPts.length > 1) {
+    ctx.lineWidth = 2.5;
+    let i0 = 0;
+    for (let i = 1; i <= S.planPts.length; i++) {
+      if (i === S.planPts.length || S.planPts[i].t !== S.planPts[i0].t) {
+        const t = S.planPts[i0].t; ctx.strokeStyle = TYPE_COL[t] || '#888';
+        ctx.setLineDash(t.startsWith('PTP') ? [7, 5] : []); ctx.globalAlpha = 0.85;
+        poly3(S.planPts.slice(Math.max(0, i0 - 1), i).map(x => x.p)); i0 = i;
+      }
+    }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  // trail
+  if (S.showTrail && S.trail.length > 1) { ctx.strokeStyle = css.getPropertyValue('--accent'); ctx.lineWidth = 3.5; ctx.globalAlpha = 0.75; poly3(S.trail); ctx.globalAlpha = 1; }
+  // target markers
+  if (S.plan && S.prog) {
+    ctx.font = 'bold 11px sans-serif';
+    S.plan.targets.forEach((p, i) => {
+      if (!p || !S.prog.steps[i] || S.prog.steps[i].type === 'WAIT') return;
+      const A = P(p); if (!A) return;
+      const sel = i === S.sel; ctx.fillStyle = sel ? css.getPropertyValue('--accent') : '#16324a';
+      ctx.beginPath(); ctx.arc(A.x, A.y, sel ? 7 : 5, 0, 7); ctx.fill();
+      ctx.fillText('P' + (i + 1), A.x + 8, A.y - 6);
+    });
+    S.plan.aux.forEach((p, i) => {
+      if (!p) return; const A = P(p); if (!A) return;
+      ctx.strokeStyle = '#e08a00'; ctx.lineWidth = 2; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(A.x, A.y, 5, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e08a00'; ctx.fillText('aux' + (i + 1), A.x + 8, A.y + 12);
+    });
+  }
+  // robots
+  if (S.mode === 'sim') drawRobot(S.simQ, 1, tcp);
+  else {
+    const rq = curQ();
+    if (rq) drawRobot(rq, 1, tcp);
+    const ghost = RUN ? S.simQ : (S.ghostQ || (performance.now() < S.ghostUntil ? S.simQ : null));
+    if (ghost) drawRobot(ghost, 0.35, tcp);
+    if (!rq) { drawRobot(S.simQ, 0.25, tcp); ctx.fillStyle = '#a3241f'; ctx.font = 'bold 15px sans-serif'; ctx.fillText('No data from the real robot', 20, H - 50); }
+  }
+}
+
+// =====================================================================
+// UI: header, mode, connection
+// =====================================================================
+function setMode(m) {
+  if (m === S.mode) return;
+  const rs = robotState();
+  if (m === 'sim' && ((S.st && S.st.prog && S.st.prog.running === '1') || (rs && rs.mode !== 'idle'))) {
+    log('The real robot is still moving / in ' + (rs ? rs.mode : 'program') + ' mode - press STOP first', 'err'); return;
+  }
+  S.simOk = null;   // a simulation made in the other mode does not count
+  stopSim(true);
+  S.mode = m; document.body.dataset.mode = m;
+  $('btnSim').classList.toggle('on', m === 'sim'); $('btnReal').classList.toggle('on', m === 'real');
+  if (m === 'real') { const q = curQ(); if (q) S.simQ = q; log('REAL ROBOT mode - motions now move the real robot', 'warn'); }
+  else log('SIMULATION mode - the real robot will not move', 'ok');
+  S.trail = []; refreshAll();
+}
+function updateBanner() {
+  const b = $('banner');
+  if (S.mode === 'sim') b.textContent = 'SIMULATION  ·  the real robot will NOT move  ·  try everything here first';
+  else if (!connected()) b.textContent = 'REAL ROBOT  ·  NO CONNECTION to the robot  ·  check the IiwaRos2Server app and the network';
+  else b.textContent = 'REAL ROBOT  ·  motions move the real iiwa  ·  keep the E-STOP in reach';
+}
+function updatePill() {
+  const p = $('connPill');
+  if (!S.server) { p.className = 'pill off'; p.textContent = 'simulation only (no pendant server)'; return; }
+  if (!S.st || !S.st.connected) { p.className = 'pill off'; p.textContent = 'robot not connected'; return; }
+  if (!S.st.link_ok || !S.st.state) { p.className = 'pill bad'; p.textContent = 'robot ' + S.st.host + ' offline'; return; }
+  p.className = 'pill ok'; p.textContent = 'robot ' + S.st.host + (S.st.state ? ' · ' + S.st.state.mode : '');
+}
+function openModal(html, red) { $('dialog').className = 'dialog' + (red ? ' redtop' : ''); $('dialog').innerHTML = html; $('modal').classList.add('on'); }
+function closeModal() { $('modal').classList.remove('on'); }
+function realDialog(onlyConnect) {
+  const host = (S.st && S.st.host) || '172.31.1.147';
+  openModal(`<h2>${onlyConnect ? 'Connect to the robot' : 'Switch to REAL ROBOT?'}</h2>
+    ${S.server ? '' : '<p style="color:#c62828"><b>The pendant server is not running.</b> Start it on the robot PC:<br><code>ros2 run iiwa_ros2_driver web_pendant</code> (or <code>python3 web_pendant.py</code>) and open <code>http://localhost:8080</code>.</p>'}
+    <div class="row">Robot IP <input id="mHost" type="text" value="${esc(host)}" style="width:130px"><button id="mConn">Connect</button><span id="mStat" class="muted"></span></div>
+    ${onlyConnect ? '' : `<p>Before the robot moves, confirm:</p>
+    <label class="chk"><input type="checkbox" class="mchk"> The <b>IiwaRos2Server</b> application is running on the SmartPad.</label>
+    <label class="chk"><input type="checkbox" class="mchk"> Nobody is inside the robot workspace.</label>
+    <label class="chk"><input type="checkbox" class="mchk"> I can reach the <b>E-STOP</b> (and hold the enabling switch in T1).</label>
+    <label class="chk"><input type="checkbox" class="mchk"> I tested my program in <b>simulation</b> and will start with a low speed.</label>`}
+    <div class="btns"><button id="mCancel">${onlyConnect ? 'Close' : 'Cancel'}</button>${onlyConnect ? '' : '<button id="mGo" class="danger" disabled>Switch to REAL ROBOT</button>'}</div>`, !onlyConnect);
+  const upd = () => {
+    const ok = connected(); $('mStat').textContent = ok ? 'connected ✓' : (S.st && S.st.error ? S.st.error : 'not connected');
+    if ($('mGo')) $('mGo').disabled = !(ok && [...document.querySelectorAll('.mchk')].every(c => c.checked));
+  };
+  document.querySelectorAll('.mchk').forEach(c => c.onchange = upd);
+  $('mConn').onclick = async () => {
+    if (!S.server) return;
+    $('mStat').textContent = 'connecting…';
+    try { const r = await api('/api/connect', { host: $('mHost').value.trim() }); log(r.ok ? 'Connected: ' + r.reply : r.reply, r.ok ? 'ok' : 'err'); } catch (e) { log('pendant server not reachable', 'err'); }
+    await pollOnce(); upd();
+  };
+  $('mCancel').onclick = closeModal;
+  if ($('mGo')) $('mGo').onclick = () => { closeModal(); setMode('real'); };
+  upd();
+}
+$('btnSim').onclick = () => setMode('sim');
+$('btnReal').onclick = () => { if (S.mode !== 'real') realDialog(false); };
+$('connPill').onclick = () => realDialog(true);
+$('ovr').oninput = () => { S.override = $('ovr').value / 100; $('ovrVal').textContent = $('ovr').value + '%'; };
+$('ovr').onchange = () => { if (S.mode === 'real' && connected()) cmd('SET_OVERRIDE ' + (S.override).toFixed(2)); };
+async function stopAll() {
+  stopSim(); S.ghostQ = null;
+  // always stop the real robot when connected, whatever mode the page is in
+  if (S.server && S.st && S.st.connected) { await cmd('STOP'); log('STOP sent to the robot', 'warn'); }
+}
+$('btnStop').onclick = stopAll;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { stopAll(); closeModal(); } });
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab));
+});
+
+// =====================================================================
+// UI: jog
+// =====================================================================
+const jrows = [];
+(function buildJog() {
+  const box = $('jointRows');
+  for (let i = 0; i < 7; i++) {
+    const d = document.createElement('div'); d.className = 'jrow';
+    d.innerHTML = `<b>A${i + 1}</b><button>−</button><input type="range" min="${-LIM_DEG[i]}" max="${LIM_DEG[i]}" step="0.5"><button>+</button><input type="number" step="1">`;
+    box.appendChild(d);
+    const [bm, sl, bp, nb] = [d.children[1], d.children[2], d.children[3], d.children[4]];
+    jrows.push({ d, sl, nb, drag: false });
+    bm.onclick = () => jogJoint(i, -+$('jstep').value);
+    bp.onclick = () => jogJoint(i, +$('jstep').value);
+    sl.oninput = () => { jrows[i].drag = true; setJointTarget(i, +sl.value, false); };
+    sl.onchange = () => { jrows[i].drag = false; setJointTarget(i, +sl.value, true); };
+    nb.onchange = () => {   // an empty / invalid box must never mean "0°"
+      const v = nb.value.trim();
+      if (v === '' || !Number.isFinite(+v)) { log(`A${i + 1}: enter a number in degrees`, 'warn'); return; }
+      setJointTarget(i, +v, true);
+    };
+  }
+  const pad = $('jogpad');
+  ['X', 'Y', 'Z', 'A', 'B', 'C'].forEach((ax, k) => ['−', '+'].forEach((sg, s) => {
+    const b = document.createElement('button'); b.textContent = ax + sg; b.title = k < 3 ? `move along ${ax}` : `rotate ${ax} (about ${'ZYX'[k - 3]})`;
+    b.onclick = () => jogCart(k, s ? 1 : -1); pad.appendChild(b);
+  }));
+  // order the pad X-, X+, Y-, ...
+})();
+function jogJoint(i, dDeg) { const q = curQ(); if (!q) return; setJointTarget(i, q[i] * R2D + dDeg, true); }
+function setJointTarget(i, vDeg, commit) {
+  const q = curQ(); if (!q) { log('No robot position available', 'err'); return; }
+  vDeg = clamp(vDeg, -LIM_DEG[i], LIM_DEG[i]); q[i] = vDeg * D2R;
+  if (S.mode === 'sim') {
+    if (!commit) { stopSim(true); S.simQ = q; return; }
+    if (jrows[i].drag) return;
+    const from = S.simQ.slice(); if (Math.abs(from[i] - q[i]) < 1e-6) return;
+    startSim([{ type: 'PTP_J', q: deg(q), speed: 100, blend: 0 }]);
+    return;
+  }
+  S.ghostQ = q;
+  if (commit) { cmd('MOVE_JOINT ' + q.map(v => v.toFixed(5)).join(' ')); S.ghostQ = null; S.simQ = q; S.ghostUntil = performance.now() + 1500; }
+}
+function jogCart(k, sgn) {
+  const q = curQ(); if (!q) { log('No robot position available', 'err'); return; }
+  const tool = $('cframe').value === 'tool', dmm = +$('cstep').value * sgn, ddeg = +$('rstep').value * sgn;
+  const d = [0, 0, 0, 0, 0, 0]; if (k < 3) d[k] = dmm; else d[k] = ddeg;
+  const C = cfg();
+  if (S.mode === 'real') {
+    if (tool) { cmd('MOVE_LIN_REL ' + d.map((v, j) => (j < 3 ? v : v * D2R).toFixed(5)).join(' ')); return; }
+    const st = robotState(); const cur = { p: st.pose.slice(0, 3), R: abcR(st.pose[3], st.pose[4], st.pose[5]) };
+    const T = worldDelta(cur, d), a = rAbc(T.R);
+    cmd('MOVE_LIN ' + T.p.concat(a).map(v => v.toFixed(5)).join(' '));
+    return;
+  }
+  const cur = fk(q, C.tcp).tcp;
+  const T = tool ? pmul(cur, poseFromArr(d)) : worldDelta(cur, d);
+  if (!startSim([{ type: 'LIN', p: poseToArr(T), speed: 100, blend: 0 }])) log('Cannot move there in a straight line (out of reach, joint limit or singularity)', 'warn');
+}
+function worldDelta(cur, d) {
+  let R = cur.R;
+  if (d[3]) R = mm(Rz(d[3] * D2R), R); if (d[4]) R = mm(Ry(d[4] * D2R), R); if (d[5]) R = mm(Rx(d[5] * D2R), R);
+  return { p: add(cur.p, [d[0], d[1], d[2]]), R };
+}
+$('btnHome').onclick = () => {
+  if (S.mode === 'sim') { startSim([{ type: 'PTP_J', q: HOME_DEG.slice(), speed: 50, blend: 0 }]); return; }
+  cmd('MOVE_JOINT ' + rad(HOME_DEG).map(v => v.toFixed(5)).join(' '));
+};
+$('btnAddPTP').onclick = () => { addStep('PTP_C'); };
+$('btnAddLIN').onclick = () => { addStep('LIN'); };
+$('btnFree').onclick = () => {
+  const st = robotState();
+  if (st && st.mode === 'freedrive') cmd('FREEDRIVE_STOP'); else cmd('FREEDRIVE_START');
+};
+$('btnHold').onclick = () => cmd('HOLD');
+$('btnClrErr').onclick = () => cmd('CLEAR_ERROR');
+function updateJog() {
+  const q = curQ(), C = cfg();
+  for (let i = 0; i < 7; i++) {
+    const r = jrows[i];
+    if (q && !r.drag && document.activeElement !== r.nb) { r.sl.value = (q[i] * R2D).toFixed(1); r.nb.value = (q[i] * R2D).toFixed(1); }
+    r.d.classList.toggle('near', !!q && Math.abs(q[i]) > LIM[i] - 10 * D2R);
+  }
+  let pose = null;
+  const st = robotState();
+  if (S.mode === 'real' && st) pose = [st.pose[0], st.pose[1], st.pose[2], st.pose[3] * R2D, st.pose[4] * R2D, st.pose[5] * R2D];
+  else if (q) pose = poseToArr(fk(q, C.tcp).tcp);
+  $('poseBox').innerHTML = ['X mm', 'Y mm', 'Z mm', 'A °', 'B °', 'C °'].map((l, i) => `<div><small>${l}</small>${pose ? pose[i].toFixed(1) : '–'}</div>`).join('');
+  if (S.mode === 'real' && st) {
+    const F = Math.hypot(st.wrench[0], st.wrench[1], st.wrench[2]);
+    $('forceBox').textContent = `mode ${st.mode} · force at tool ${F.toFixed(1)} N · override ${(st.override * 100).toFixed(0)}% · error: ${st.last_error}`;
+    $('btnFree').textContent = st.mode === 'freedrive' ? 'Stop free drive' : 'Start free drive';
+  } else $('forceBox').textContent = S.mode === 'sim' ? 'Simulation: joint limits ±170/120/170/120/170/120/175°, red label = closer than 10° to a limit.' : '';
+}
+
+// =====================================================================
+// UI: program editor
+// =====================================================================
+const J_ = (q, sp = 50, bl = 0) => ({ type: 'PTP_J', q: q.slice(), speed: sp, blend: bl });
+const C_ = (p, sp = 50, bl = 0) => ({ type: 'PTP_C', p, speed: sp, blend: bl });
+const L_ = (p, sp = 100, bl = 0) => ({ type: 'LIN', p, speed: sp, blend: bl });
+const CI_ = (aux, p, sp = 100, bl = 0) => ({ type: 'CIRC', aux, p, speed: sp, blend: bl });
+const LR_ = (d, sp = 50, bl = 0) => ({ type: 'LIN_REL', p: d, speed: sp, blend: bl });
+const W_ = t => ({ type: 'WAIT', t });
+const DN = [180, 0, 180];                 // tool pointing down
+const Pp = (x, y, z) => [x, y, z].concat(DN);
+const EXAMPLES = {
+  square: { name: 'Square with LIN', steps: [J_(HOME_DEG), C_(Pp(500, -150, 400)), L_(Pp(650, -150, 400)), L_(Pp(650, 150, 400)), L_(Pp(500, 150, 400)), L_(Pp(500, -150, 400)), J_(HOME_DEG)] },
+  blend: { name: 'Square with blending (40 mm)', steps: [J_(HOME_DEG), C_(Pp(500, -150, 400)), L_(Pp(650, -150, 400), 100, 40), L_(Pp(650, 150, 400), 100, 40), L_(Pp(500, 150, 400), 100, 40), L_(Pp(500, -150, 400)), J_(HOME_DEG)] },
+  circle: { name: 'Circle with two CIRC', steps: [J_(HOME_DEG), C_(Pp(575, -120, 400)), CI_([695, 0, 400], Pp(575, 120, 400)), CI_([455, 0, 400], Pp(575, -120, 400)), J_(HOME_DEG)] },
+  pick: { name: 'Pick and place', steps: [J_(HOME_DEG), C_(Pp(500, -200, 450)), LR_([0, 0, 100, 0, 0, 0], 30), W_(1), LR_([0, 0, -100, 0, 0, 0], 50), C_(Pp(500, 200, 450)), LR_([0, 0, 100, 0, 0, 0], 30), W_(1), LR_([0, 0, -100, 0, 0, 0], 50), J_(HOME_DEG)] },
+  ptplin: { name: 'PTP vs LIN (compare the paths)', steps: [J_(HOME_DEG), C_(Pp(450, -300, 350)), C_(Pp(450, 300, 350)), W_(0.5), L_(Pp(450, -300, 350)), J_(HOME_DEG)] },
+  reach: { name: 'Out of reach (error demo)', steps: [J_(HOME_DEG), L_(Pp(950, 0, 400)), J_(HOME_DEG)] },
+};
+Object.entries(EXAMPLES).forEach(([k, v]) => { const o = document.createElement('option'); o.value = k; o.textContent = v.name; $('exSel').appendChild(o); });
+/** Checks a program (from a file / browser storage) and returns a clean copy; throws on bad data. */
+function cleanProg(p) {
+  if (!p || typeof p !== 'object' || !Array.isArray(p.steps)) throw new Error('no steps');
+  if (p.steps.length > 500) throw new Error('more than 500 steps');
+  const nums = (a, n, what) => {
+    if (!Array.isArray(a) || a.length !== n || !a.every(v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 100000))
+      throw new Error(`${what} must be ${n} numbers`);
+    return a.slice();
+  };
+  const fin = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : d);
+  const steps = p.steps.map((s, i) => {
+    if (!s || !TYPE_NAME.hasOwnProperty(s.type)) throw new Error(`step ${i + 1}: unknown type`);
+    if (s.type === 'WAIT') return { type: 'WAIT', t: fin(s.t, 0, 3600, 1) };
+    const o = { type: s.type, speed: fin(s.speed, 1, 100, 50), blend: fin(s.blend, 0, 200, 0) };
+    if (s.type === 'PTP_J') o.q = nums(s.q, 7, `step ${i + 1} joints`);
+    else o.p = nums(s.p, 6, `step ${i + 1} pose`);
+    if (s.type === 'CIRC') o.aux = nums(s.aux, 3, `step ${i + 1} auxiliary point`);
+    return o;
+  });
+  return { name: String(p.name || 'program').slice(0, 60), steps };
+}
+function loadProg(p) { S.prog = cleanProg(JSON.parse(JSON.stringify(p))); S.sel = -1; changed(); $('progName').value = S.prog.name; }
+function changed() {
+  S.version++; try { localStorage.setItem('iiwa_prog', JSON.stringify(S.prog)); } catch (e) { /* ignore */ }
+  renderSteps(); schedulePlan(); updateRunButtons();
+}
+$('exSel').onchange = () => { const k = $('exSel').value; if (k) { loadProg(EXAMPLES[k]); log('Example loaded: ' + EXAMPLES[k].name); } $('exSel').value = ''; };
+$('progName').onchange = () => { S.prog.name = $('progName').value.slice(0, 60); changed(); };
+$('btnNew').onclick = () => { if (S.prog.steps.length && !confirm('Start a new empty program?')) return; loadProg({ name: 'my_program', steps: [] }); };
+$('btnSave').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S.prog, null, 1)], { type: 'application/json' }));
+  a.download = (S.prog.name || 'program').replace(/[^\w-]+/g, '_') + '.json'; a.click();
+};
+$('btnOpen').onclick = () => $('fileIn').click();
+$('fileIn').onchange = async () => {
+  const f = $('fileIn').files[0]; if (!f) return;
+  try { loadProg(JSON.parse(await f.text())); log('Program loaded: ' + f.name, 'ok'); }
+  catch (e) { log('Not a valid program file: ' + e.message, 'err'); }
+  $('fileIn').value = '';
+};
+function teachValues(type) {
+  const q = curQ(); if (!q) return null;
+  const pose = poseToArr(fk(q, cfg().tcp).tcp).map(v => Math.round(v * 10) / 10);
+  if (type === 'PTP_J') return { q: deg(q).map(v => Math.round(v * 10) / 10) };
+  return { p: pose };
+}
+function addStep(type) {
+  let st;
+  if (type === 'WAIT') st = W_(1);
+  else if (type === 'LIN_REL') st = LR_([0, 0, 50, 0, 0, 0]);
+  else {
+    const tv = teachValues(type); if (!tv) { log('No robot position available', 'err'); return; }
+    st = type === 'PTP_J' ? J_(tv.q) : type === 'PTP_C' ? C_(tv.p) : type === 'LIN' ? L_(tv.p) : CI_(tv.p.slice(0, 3), tv.p);
+    if (type === 'CIRC') log('CIRC added: now jog to the auxiliary point and the end point and press "Teach aux" / "Teach end".', 'warn');
+  }
+  const at = S.sel >= 0 ? S.sel + 1 : S.prog.steps.length;
+  S.prog.steps.splice(at, 0, st); S.sel = at; changed();
+  document.querySelector('.tabs button[data-tab=prog]').click();
+}
+document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => addStep(b.dataset.add));
+const f1 = v => (Math.round(v * 10) / 10).toString();
+function summary(st) {
+  switch (st.type) {
+    case 'PTP_J': return st.q.map(f1).join(' / ') + ' °';
+    case 'PTP_C': case 'LIN': return `X ${f1(st.p[0])} Y ${f1(st.p[1])} Z ${f1(st.p[2])}`;
+    case 'CIRC': return `via ${st.aux.map(f1).join(' ')} → X ${f1(st.p[0])} Y ${f1(st.p[1])} Z ${f1(st.p[2])}`;
+    case 'LIN_REL': return ['X', 'Y', 'Z', 'A', 'B', 'C'].map((a, i) => (+st.p[i] ? `${a}${st.p[i] > 0 ? '+' : ''}${f1(st.p[i])}` : '')).filter(Boolean).join(' ') + ' (tool)';
+    case 'WAIT': return `${st.t} s`;
+  }
+  return '';
+}
+function renderSteps() {
+  if (!S.prog) return;
+  const box = $('steps'), err = (S.plan && S.plan.errors) || {}, warn = (S.plan && S.plan.warn) || {};
+  const realStep = (S.mode === 'real' && S.st && S.st.prog && S.st.prog.running === '1') ? (+S.st.prog.step - 1) : -1;
+  const running = RUN && RUN.isProgram ? S.curStep : realStep;
+  box.innerHTML = S.prog.steps.length ? '' : '<div class="muted" style="padding:10px">Empty program. Jog the robot and press an "Add step" button, or load an example.</div>';
+  S.prog.steps.forEach((st, i) => {
+    const d = document.createElement('div');
+    d.className = 'step' + (i === S.sel ? ' sel' : '') + (i === running ? ' run' : '') + (err[i] ? ' err' : '');
+    const sp = st.type === 'WAIT' ? '' : `${st.speed}%${st.blend > 0 ? ' · ⤷' + st.blend : ''}`;
+    d.innerHTML = `<span class="num">${i + 1}</span><span class="badge t-${esc(st.type)}">${TYPE_NAME[st.type]}</span><span>${esc(summary(st))} <span class="muted">${esc(sp)}</span></span>
+      <span class="acts">${['PTP_J', 'PTP_C', 'LIN', 'CIRC'].includes(st.type) ? '<button data-a="teach" title="Touch up: store the current robot position">Teach</button>' : ''}<button data-a="up" title="move up">↑</button><button data-a="down" title="move down">↓</button><button data-a="del" title="delete">✕</button></span>
+      ${err[i] ? `<div class="em">${esc(err[i])}</div>` : ''}${warn[i] && !err[i] ? `<div class="wm">${esc(warn[i])}</div>` : ''}`;
+    d.onclick = e => {
+      const a = e.target.dataset && e.target.dataset.a;
+      if (a === 'teach') { touchUp(i, st.type === 'CIRC' ? 'end' : 'main'); return; }
+      if (a === 'up' && i > 0) { S.prog.steps.splice(i - 1, 0, S.prog.steps.splice(i, 1)[0]); S.sel = i - 1; changed(); return; }
+      if (a === 'down' && i < S.prog.steps.length - 1) { S.prog.steps.splice(i + 1, 0, S.prog.steps.splice(i, 1)[0]); S.sel = i + 1; changed(); return; }
+      if (a === 'del') { S.prog.steps.splice(i, 1); S.sel = Math.min(S.sel, S.prog.steps.length - 1); changed(); return; }
+      S.sel = i === S.sel ? -1 : i; renderSteps();
+    };
+    box.appendChild(d);
+  });
+  renderEditor();
+  const pm = $('progMsg');
+  if (!S.plan) pm.textContent = '';
+  else if (Object.keys(err).length) pm.innerHTML = `<span style="color:#c62828">✗ Step ${+Object.keys(err)[0] + 1} has a problem (see the red step).</span>`;
+  else if (S.prog.steps.length) pm.innerHTML = `✓ Path OK · ${S.prog.steps.length} steps · cycle time ≈ <b>${S.plan.time.toFixed(1)} s</b> at 100% override` +
+    (S.mode === 'real' ? (simOkNow() ? ' · <b>simulated ✓</b>' : ' · <b>simulate it before running on the robot</b>') : '');
+  else pm.textContent = '';
+}
+function touchUp(i, which) {
+  const st = S.prog.steps[i], tv = teachValues(st.type === 'PTP_J' ? 'PTP_J' : 'PTP_C'); if (!tv) { log('No robot position available', 'err'); return; }
+  if (st.type === 'PTP_J') st.q = tv.q;
+  else if (st.type === 'CIRC' && which === 'aux') st.aux = tv.p.slice(0, 3);
+  else st.p = tv.p;
+  log(`Step ${i + 1}: ${which === 'aux' ? 'auxiliary point' : 'position'} taught`, 'ok'); changed();
+}
+const HELP = {
+  PTP_J: '<b>PTP (joint angles)</b>: every axis moves to the given angle; all axes start and stop together. Fastest, always possible inside the joint limits - but the tool path is a curve. Use it in free space and as the first step.',
+  PTP_C: '<b>PTP to a pose</b>: the robot calculates joint angles for this tool pose and moves there joint-wise (curved path).',
+  LIN: '<b>LIN</b>: straight line from where the robot is to this pose, with constant speed (Cartesian velocity × speed %). Use it near parts. Fails if the line leaves the workspace or passes a singularity.',
+  CIRC: '<b>CIRC</b>: arc from the current position <b>through the auxiliary point</b> to the end pose. The three points must not lie on one line. The orientation changes smoothly to the end orientation.',
+  LIN_REL: '<b>LIN REL</b>: straight line relative to the tool (TCP) frame. Z+ = along the tool axis (with the tool pointing down: downwards). Great for approach / retreat.',
+  WAIT: '<b>WAIT</b>: pause, e.g. while a gripper closes.',
+};
+function renderEditor() {
+  const ed = $('stepEdit'), i = S.sel, st = S.prog && S.prog.steps[i];
+  if (!st) { ed.innerHTML = '<span class="muted">Click a step to edit it. Units: mm and degrees. Speed % = fraction of the configured speed. Blend = corner rounding in mm (0 = exact stop).</span>'; return; }
+  const num = (path, label, val, step = 1) => `<label>${label}<input type="number" step="${step}" data-k="${path}" value="${esc(val)}"></label>`;
+  let h = `<div class="row"><b>Step ${i + 1}</b><select data-k="type">${Object.keys(TYPE_NAME).map(t => `<option value="${t}" ${t === st.type ? 'selected' : ''}>${TYPE_NAME[t]}</option>`).join('')}</select>`;
+  if (st.type !== 'WAIT') h += `${num('speed', '', st.speed, 5).replace('<label>', '<label style="flex-direction:row;align-items:center;gap:4px">Speed %')}${num('blend', '', st.blend, 5).replace('<label>', '<label style="flex-direction:row;align-items:center;gap:4px">Blend mm')}`;
+  h += '</div><div class="grid">';
+  if (st.type === 'PTP_J') st.q.forEach((v, j) => { h += num('q.' + j, `A${j + 1} °`, v, 1); });
+  else if (st.type === 'WAIT') h += num('t', 'Time s', st.t, 0.1);
+  else {
+    if (st.type === 'CIRC') ['X', 'Y', 'Z'].forEach((a, j) => { h += num('aux.' + j, `aux ${a} mm`, st.aux[j]); });
+    ['X', 'Y', 'Z', 'A', 'B', 'C'].forEach((a, j) => { h += num('p.' + j, `${st.type === 'LIN_REL' ? 'Δ' : ''}${a} ${j < 3 ? 'mm' : '°'}`, st.p[j], j < 3 ? 1 : 1); });
+  }
+  h += '</div><div class="row" style="margin-top:6px">';
+  if (st.type === 'CIRC') h += '<button data-b="aux">Teach aux</button><button data-b="end">Teach end</button>';
+  else if (['PTP_J', 'PTP_C', 'LIN'].includes(st.type)) h += '<button data-b="main">Teach (touch up)</button>';
+  if (st.type !== 'WAIT' && st.type !== 'LIN_REL') h += '<button data-b="go" title="Move the simulated robot to this point (PTP)">Show this point</button>';
+  h += `</div><div class="help">${HELP[st.type]}</div>`;
+  ed.innerHTML = h;
+  ed.querySelectorAll('[data-k]').forEach(inp => inp.onchange = () => {
+    const k = inp.dataset.k;
+    if (k === 'type') { convertStep(i, inp.value); return; }
+    const v = parseFloat(inp.value); if (!isFinite(v)) return;
+    const [a, j] = k.split('.');
+    if (j !== undefined) st[a][+j] = v;
+    else st[a] = a === 'speed' ? clamp(v, 1, 100) : a === 'blend' ? clamp(v, 0, 200) : a === 't' ? clamp(v, 0, 3600) : v;
+    changed();
+  });
+  ed.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
+    if (b.dataset.b === 'go') {
+      const tgt = st.type === 'PTP_J' ? { type: 'PTP_J', q: st.q, speed: 100, blend: 0 } : { type: 'PTP_C', p: st.p, speed: 100, blend: 0 };
+      if (S.mode === 'real') { const pl = planProgram([tgt], startQ(), cfg()); if (pl.frames.length) { S.ghostQ = pl.end; setTimeout(() => { S.ghostQ = null; }, 2500); } else if (Object.keys(pl.errors).length) log(Object.values(pl.errors)[0], 'err'); return; }
+      startSim([tgt]); return;
+    }
+    touchUp(i, b.dataset.b);
+  });
+}
+function convertStep(i, type) {
+  const old = S.prog.steps[i]; let st;
+  const pose = old.p && old.type !== 'LIN_REL' ? old.p.slice() : (teachValues('PTP_C') || { p: Pp(500, 0, 400) }).p;
+  if (type === 'WAIT') st = W_(1);
+  else if (type === 'LIN_REL') st = LR_([0, 0, 50, 0, 0, 0], old.speed || 50, old.blend || 0);
+  else if (type === 'PTP_J') st = J_(old.q || (teachValues('PTP_J') || { q: HOME_DEG }).q, old.speed || 50, old.blend || 0);
+  else if (type === 'CIRC') st = CI_(old.aux || pose.slice(0, 3), pose, old.speed || 100, old.blend || 0);
+  else st = { type, p: pose, speed: old.speed || 50, blend: old.blend || 0 };
+  S.prog.steps[i] = st; changed();
+}
+let planTimer = null;
+function schedulePlan() { clearTimeout(planTimer); planTimer = setTimeout(() => { if (RUN && RUN.isProgram) return; S.plan = planProgram(S.prog.steps, startQ(), cfg()); buildPlanPts(); renderSteps(); }, 250); }
+function buildPlanPts() {
+  const C = cfg(), F = (S.plan && S.plan.frames) || [], pts = [];
+  for (let i = 0; i < F.length; i += 2) pts.push({ p: fk(F[i].q, C.tcp).tcp.p, t: S.prog.steps[F[i].s] ? S.prog.steps[F[i].s].type : 'LIN' });
+  if (F.length) { const l = F[F.length - 1]; pts.push({ p: fk(l.q, C.tcp).tcp.p, t: S.prog.steps[l.s] ? S.prog.steps[l.s].type : 'LIN' }); }
+  S.planPts = pts;
+}
+$('stepMode').onchange = () => { S.stepMode = $('stepMode').checked; };
+$('btnSimRun').onclick = () => {
+  if (RUN && RUN.isProgram) { stopSim(); return; }
+  if (!S.prog.steps.length) { log('The program is empty', 'warn'); return; }
+  startSim(S.prog.steps, { loops: Math.max(0, Math.round(+$('loops').value || 0)), isProgram: true });
+};
+$('btnCont').onclick = () => { if (RUN) { RUN.paused = false; updateRunButtons(); } };
+function updateRunButtons() {
+  const simProg = RUN && RUN.isProgram;
+  $('btnSimRun').innerHTML = simProg ? '■ Stop simulation' : '▶ Simulate';
+  $('btnCont').hidden = !(RUN && RUN.paused);
+  const realRunning = S.st && S.st.prog && S.st.prog.running === '1';
+  const rb = $('btnRealRun');
+  rb.innerHTML = realRunning ? '■ Stop REAL program' : '▶ Run on REAL robot';
+  rb.disabled = !realRunning && (!connected() || !simOkNow() || !S.prog.steps.length || !!RUN);
+  rb.title = !connected() ? 'Not connected to the robot' : !simOkNow() ? 'Simulate it in REAL ROBOT mode first (again after every change, robot move or settings change)' : '';
+}
+const fx = v => (+v).toFixed(5);
+function progLine(st) {
+  const sp = fx(clamp(st.speed / 100, 0.01, 1)), bl = fx(clamp(+st.blend || 0, 0, 200));
+  const cart = p => [p[0], p[1], p[2], p[3] * D2R, p[4] * D2R, p[5] * D2R].map(fx).join(' ');
+  switch (st.type) {
+    case 'PTP_J': return `PROG_ADD PTP_J ${sp} ${bl} ${rad(st.q).map(fx).join(' ')}`;
+    case 'PTP_C': case 'LIN': case 'LIN_REL': return `PROG_ADD ${st.type} ${sp} ${bl} ${cart(st.p)}`;
+    case 'CIRC': return `PROG_ADD CIRC ${sp} ${bl} ${st.aux.map(fx).join(' ')} ${cart(st.p)}`;
+    case 'WAIT': return `PROG_ADD WAIT ${fx(st.t)}`;
+  }
+}
+$('btnRealRun').onclick = async () => {
+  if (S.st && S.st.prog && S.st.prog.running === '1') { await cmd('PROG_STOP'); return; }
+  const loops = Math.max(0, Math.round(+$('loops').value || 0)), ov = Math.round(S.override * 100);
+  openModal(`<h2>Run on the REAL robot?</h2>
+    <p>Program <b>${esc(S.prog.name)}</b>: ${S.prog.steps.length} steps, ${loops === 0 ? 'repeat until STOP' : loops + ' loop(s)'}, speed override <b>${ov}%</b>.</p>
+    <p>The robot first moves <b>from where it stands</b> to step 1.${ov > 30 ? ' <b style="color:#c62828">Override above 30% - for a first run use 10-20%.</b>' : ''}</p>
+    <p>Keep the E-STOP in reach. STOP on this page or Esc stops the program.</p>
+    <div class="btns"><button id="mCancel">Cancel</button><button id="mGo" class="danger">Run now</button></div>`, true);
+  $('mCancel').onclick = closeModal;
+  $('mGo').onclick = async () => {
+    closeModal();
+    await cmd('SET_OVERRIDE ' + S.override.toFixed(2), true);
+    let r = await api('/api/cmds', { lines: ['PROG_CLEAR'].concat(S.prog.steps.map(progLine)) }).catch(() => ({ ok: false, reply: ['server not reachable'] }));
+    if (!r.ok) { log('Upload failed: ' + [].concat(r.reply).slice(-1)[0], 'err'); return; }
+    r = await cmd('PROG_RUN ' + loops);
+    if (r.ok) { S.lastProgResult = 'running'; S.trail = []; log('Program running on the real robot', 'warn'); }
+  };
+};
+
+// =====================================================================
+// UI: learn demos
+// =====================================================================
+document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => {
+  const ex = EXAMPLES[b.dataset.demo]; loadProg(ex);
+  document.querySelector('.tabs button[data-tab=prog]').click();
+  if (S.mode === 'real') { log('Example loaded. Press Simulate to watch it as a ghost first.', 'warn'); return; }
+  setTimeout(() => startSim(S.prog.steps, { loops: 1, isProgram: true }), 50);
+});
+
+// =====================================================================
+// UI: developer mode + settings
+// =====================================================================
+function sha256(ascii) {
+  const rr = (v, a) => (v >>> a) | (v << (32 - a)), maxWord = 2 ** 32, words = [], bitLen = ascii.length * 8;
+  let hash = [], k = [], pc = 0; const comp = {};
+  for (let c = 2; pc < 64; c++) { if (!comp[c]) { for (let i = 0; i < 313; i += c) comp[i] = c; hash[pc] = (Math.pow(c, 0.5) * maxWord) | 0; k[pc++] = (Math.pow(c, 1 / 3) * maxWord) | 0; } }
+  hash = hash.slice(0, 8);
+  ascii += '\x80'; while (ascii.length % 64 - 56) ascii += '\x00';
+  for (let i = 0; i < ascii.length; i++) { const j = ascii.charCodeAt(i); if (j >> 8) return ''; words[i >> 2] |= j << ((3 - i) % 4) * 8; }
+  words[words.length] = (bitLen / maxWord) | 0; words[words.length] = bitLen;
+  for (let j = 0; j < words.length;) {
+    const w = words.slice(j, j += 16), old = hash; hash = hash.slice(0, 8);
+    for (let i = 0; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2], a = hash[0], e = hash[4];
+      const t1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & hash[5]) ^ ((~e) & hash[6])) + k[i] +
+        (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+      const t2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash = [(t1 + t2) | 0].concat(hash); hash[4] = (hash[4] + t1) | 0;
+    }
+    for (let i = 0; i < 8; i++) hash[i] = (hash[i] + old[i]) | 0;
+  }
+  let out = ''; for (let i = 0; i < 8; i++) for (let j = 3; j + 1; j--) { const b = (hash[i] >> (j * 8)) & 255; out += (b < 16 ? '0' : '') + b.toString(16); }
+  return out;
+}
+$('btnUnlock').onclick = async () => {
+  const pw = $('devPw').value; $('devPw').value = '';
+  if (/[^\x21-\x7e]/.test(pw) || !pw) { log('Wrong developer password', 'err'); return; }
+  if (connected()) {
+    // connected: the ROBOT checks the password (with its 5-tries / 60 s lockout)
+    const r = await cmd('DEV_LOGIN ' + pw, true);
+    if (!r.ok) return;
+    log('Developer mode ON on the robot (15 min)', 'ok');
+  } else if (sha256(pw) !== DEV_HASH) { await new Promise(r => setTimeout(r, 800)); log('Wrong developer password', 'err'); return; }
+  S.devLocal = true; S.devUntil = Date.now() + 15 * 60 * 1000;
+  if (!connected()) log('Developer mode ON for the simulation (15 min)', 'ok');
+  refreshAll();
+};
+$('devPw').onkeydown = e => { if (e.key === 'Enter') $('btnUnlock').click(); };
+$('btnLock').onclick = async () => { S.devLocal = false; if (connected() && S.st.dev) await cmd('DEV_LOGOUT', true); log('Developer mode locked'); refreshAll(); };
+(function buildSettings() {
+  const box = $('settingsForm');
+  SETTINGS.forEach(([title, items]) => {
+    const fs = document.createElement('fieldset'); fs.className = 'sgroup'; fs.innerHTML = `<legend>${title}</legend>`;
+    items.forEach(([key, label, unit, min, max]) => {
+      const r = document.createElement('div'); r.className = 'srow';
+      const input = Array.isArray(min) ? `<select data-s="${key}">${min.map(o => `<option>${o}</option>`).join('')}</select>` : `<input type="number" data-s="${key}" min="${min}" max="${max}" step="any">`;
+      r.innerHTML = `<span title="${key}">${label}</span>${input}<span class="u">${unit}</span><button data-set="${key}">Apply</button>`;
+      fs.appendChild(r);
+    });
+    box.appendChild(fs);
+  });
+  box.querySelectorAll('[data-set]').forEach(b => b.onclick = async () => {
+    const key = b.dataset.set, inp = box.querySelector(`[data-s="${key}"]`), val = inp.value.trim();
+    if (!isDev() && key !== 'override') { log('Developer mode required', 'err'); return; }
+    if (S.mode === 'sim') { S.simSet[key] = inp.tagName === 'SELECT' ? val : String(parseFloat(val)); log(`Simulation setting ${key} = ${S.simSet[key]}`, 'ok'); schedulePlan(); return; }
+    await cmd(`SET ${key} ${val}`); schedulePlan();
+  });
+})();
+function updateDev() {
+  const dev = isDev();
+  document.body.classList.toggle('dev', dev);
+  if (S.mode === 'real') {
+    $('devLeft').textContent = S.st && S.st.dev ? `· robot: expires in ${Math.floor(S.st.dev_left / 60)}:${String(S.st.dev_left % 60).padStart(2, '0')}` : '';
+    $('devWhere').textContent = 'Changes are sent to the robot (SET key value) and stay until the app restarts; to make them permanent also set them on the SmartPad process data.';
+    $('setNote').textContent = (connected() ? 'Values below are read from the robot.' : 'Not connected - values may be outdated.') +
+      (S.st && S.st.dev_other ? ' Developer mode is currently used in another browser window.' : '');
+  } else {
+    const left = Math.max(0, Math.round((S.devUntil - Date.now()) / 1000));
+    $('devLeft').textContent = `· expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    $('devWhere').textContent = 'SIMULATION mode: changes only affect the simulation. Switch to REAL ROBOT to change the robot.';
+    $('setNote').textContent = 'Simulation settings (the simulation uses the robot settings automatically in REAL mode).';
+    if (S.devLocal && Date.now() >= S.devUntil) { S.devLocal = false; log('Developer mode expired'); }
+  }
+  const src = cfgRaw();
+  document.querySelectorAll('#settingsForm [data-s]').forEach(inp => {
+    const k = inp.dataset.s; inp.disabled = !dev;
+    if (document.activeElement !== inp && src[k] !== undefined) inp.value = src[k];
+  });
+  document.querySelectorAll('#settingsForm [data-set]').forEach(b => { b.disabled = !dev; });
+}
+$('btnCon').onclick = async () => {
+  const line = $('conIn').value.trim(); if (!line) return;
+  const r = await cmd(line, true); const o = $('conOut');
+  o.textContent += `> ${maskPw(line)}\n${r.ok ? 'OK ' : 'ERR '}${r.reply}\n`; o.scrollTop = o.scrollHeight; $('conIn').value = '';
+};
+$('conIn').onkeydown = e => { if (e.key === 'Enter') $('btnCon').click(); };
+
+// =====================================================================
+// HUD + caption
+// =====================================================================
+function captionFor(i) {
+  const st = S.prog.steps[i]; if (!st) return '';
+  const C = cfg(), v = Math.round(C.cv * st.speed / 100 * S.override);
+  const t = { PTP_J: 'PTP - all joints move together, the tool path is curved', PTP_C: 'PTP - all joints move together, the tool path is curved',
+    LIN: `LIN - straight line at ${v} mm/s`, CIRC: `CIRC - arc through the auxiliary point at ${v} mm/s`, LIN_REL: `LIN REL - straight line relative to the tool at ${v} mm/s`, WAIT: `WAIT ${st.t} s` }[st.type];
+  return `Step ${i + 1}/${S.prog.steps.length} · ${t}${st.blend > 0 && st.type !== 'WAIT' ? ` · blending ${st.blend} mm` : ''}`;
+}
+let lastTcp = null, tcpSpeed = 0;
+function updateHud(dt) {
+  const q = (S.mode === 'sim' || RUN) ? S.simQ : curQ();
+  let txt = S.mode === 'sim' ? '<b>SIMULATION</b>' : '<b>REAL ROBOT</b>';
+  const st = robotState();
+  if (S.mode === 'real') txt += st ? ` · ${st.mode}${st.ready ? '' : ' · <span style="color:#c62828">not ready</span>'}` : ' · no data';
+  else txt += RUN ? (RUN.paused ? ' · paused' : ' · moving') : ' · idle';
+  if (RUN && RUN.isProgram) txt += ` · loop ${RUN.loop}${RUN.loops ? '/' + RUN.loops : ''}`;
+  if (S.mode === 'real' && S.st && S.st.prog && S.st.prog.running === '1') txt += ` · program step ${S.st.prog.step}/${S.st.prog.steps} loop ${S.st.prog.loop}`;
+  if (q) {
+    const p = fk(q, cfg().tcp).tcp.p;
+    if (lastTcp && dt > 0) tcpSpeed = tcpSpeed * 0.8 + 0.2 * norm(sub(p, lastTcp)) / dt; lastTcp = p;
+    txt += `<br>TCP ${p.map(v => v.toFixed(0)).join(' / ')} mm · ${tcpSpeed.toFixed(0)} mm/s`;
+  }
+  $('hud').innerHTML = txt;
+  const realStep = S.mode === 'real' && S.st && S.st.prog && S.st.prog.running === '1' ? +S.st.prog.step - 1 : -1;
+  const ci = RUN && RUN.isProgram ? S.curStep : realStep, cap = $('caption');
+  if (ci >= 0 && S.prog.steps[ci]) { cap.style.display = 'block'; cap.textContent = (RUN && S.mode === 'real' ? 'Ghost preview · ' : '') + captionFor(ci); }
+  else cap.style.display = 'none';
+}
+
+// =====================================================================
+// polling the pendant server
+// =====================================================================
+async function pollOnce() {
+  if (!S.server && !location.protocol.startsWith('http')) return;
+  try { S.st = await api('/api/status'); S.server = true; }
+  catch (e) { S.server = false; S.st = null; }
+  const pr = S.st && S.st.prog;
+  if (pr && pr.result && pr.result !== S.lastProgResult) {
+    if (S.lastProgResult === 'running' || S.lastProgResult === '') {
+      if (pr.result === 'done') log('Real program finished', 'ok');
+      else if (pr.result === 'force_stop') log('Real program stopped: force stop (the tool pushed harder than the force stop threshold)', 'err');
+      else if (pr.result === 'stopped') log('Real program stopped', 'warn');
+      else if (pr.result === 'error' || pr.result === 'motion_failed') log('Real program failed: ' + pr.result + ' (see SmartPad messages)', 'err');
+    }
+    S.lastProgResult = pr.result;
+  }
+}
+async function pollLoop() {
+  await pollOnce();
+  if (S.mode === 'real' && !RUN) schedulePlanIfMoved();
+  setTimeout(pollLoop, S.server ? (S.mode === 'real' ? 120 : 1000) : 3000);
+}
+let lastPlanQ = null;
+function schedulePlanIfMoved() {
+  const q = curQ(); if (!q) return;
+  if (!lastPlanQ || q.some((v, i) => Math.abs(v - lastPlanQ[i]) > 0.01)) { lastPlanQ = q; schedulePlan(); }
+}
+
+// =====================================================================
+// main loop
+// =====================================================================
+function refreshAll() { updateBanner(); updatePill(); updateDev(); updateRunButtons(); renderSteps(); schedulePlan(); }
+let lastT = performance.now(), slow = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+  tickSim(dt);
+  draw();
+  slow += dt;
+  if (slow > 0.1) { updateHud(slow); updateJog(); updatePill(); updateBanner(); updateRunButtons(); if (S.mode === 'real') renderStepsIfChanged(); updateDev(); slow = 0; }
+  requestAnimationFrame(frame);
+}
+let lastRealStep = null;
+function renderStepsIfChanged() { const k = S.st && S.st.prog ? S.st.prog.running + ':' + S.st.prog.step : ''; if (k !== lastRealStep) { lastRealStep = k; renderSteps(); } }
+
+// camera interaction
+let drag = null;
+cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey }; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; });
+cv.addEventListener('pointermove', e => {
+  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+  if (drag.pan) { const s = cam.dist / B.fl; cam.tgt = add(cam.tgt, add(scl(B.r, -dx * s), scl(B.u, dy * s))); }
+  else { cam.yaw -= dx * 0.008; cam.pitch = clamp(cam.pitch + dy * 0.008, -0.2, 1.55); }
+});
+cv.addEventListener('pointerup', () => { drag = null; cv.style.cursor = 'grab'; });
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 700, 9000); }, { passive: false });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { const v = VIEWS[b.dataset.view]; cam.yaw = v[0]; cam.pitch = v[1]; cam.dist = 2900; cam.tgt = [250, 0, 520]; });
+$('btnTrail').onclick = () => { S.showTrail = !S.showTrail; $('btnTrail').textContent = 'Trail: ' + (S.showTrail ? 'on' : 'off'); };
+$('btnClearTrail').onclick = () => { S.trail = []; };
+window.addEventListener('resize', resize);
+// page layout: 3D VIEW / CONTROLLER / BOTH (remembered; narrow windows start with CONTROLLER)
+function setPage(p) {
+  document.body.dataset.page = p;
+  document.querySelectorAll('.pagesw button').forEach(b => b.classList.toggle('on', b.dataset.page === p));
+  try { localStorage.setItem('iiwa_page', p); } catch (e) { /* ignore */ }
+  requestAnimationFrame(resize);
+}
+document.querySelectorAll('.pagesw button').forEach(b => b.onclick = () => setPage(b.dataset.page));
+$('btnSimRun2').onclick = () => $('btnSimRun').click();
+setPage((() => { try { return localStorage.getItem('iiwa_page'); } catch (e) { return null; } })() || (window.innerWidth < 1200 ? 'ctrl' : 'split'));
+// closing / leaving the page ends developer mode on the robot (no one can "inherit" it)
+window.addEventListener('pagehide', () => {
+  if (S.server && S.st && S.st.dev) {
+    try { fetch('/api/cmd', { method: 'POST', keepalive: true, headers: HDR, body: JSON.stringify({ line: 'DEV_LOGOUT' }) }); } catch (e) { /* ignore */ }
+  }
+});
+
+// start
+(function init() {
+  let p = null; try { p = JSON.parse(localStorage.getItem('iiwa_prog') || 'null'); cleanProg(p); } catch (e) { p = null; }
+  loadProg(p || EXAMPLES.square);
+  resize();
+  log(S.server ? 'Pendant server found - SIMULATION mode. Use REAL ROBOT to control the robot.' : 'Opened as a file - SIMULATION only. Start web_pendant.py to use the real robot.', 'ok');
+  refreshAll();
+  if (S.server) pollLoop();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

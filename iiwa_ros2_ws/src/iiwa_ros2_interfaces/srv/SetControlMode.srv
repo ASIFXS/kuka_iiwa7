@@ -1,0 +1,12 @@
+# Controller used for all following motions. Robot must be idle.
+#   "position"             stiff position control (default)
+#   "joint_impedance"      uses joint_stiffness (7 values, Nm/rad) + joint_damping (0.1..1)
+#   "cartesian_impedance"  uses cartesian_stiffness [x y z (N/m), rot (Nm/rad)] + cartesian_damping
+string mode
+float64[] joint_stiffness
+float64 joint_damping
+float64[] cartesian_stiffness
+float64 cartesian_damping
+---
+bool success
+string message

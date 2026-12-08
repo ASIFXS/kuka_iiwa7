@@ -1,0 +1,8 @@
+# Payload attached to the flange (tool + workpiece). Robot must be idle.
+# Correct payload matters for freedrive, impedance control and collision detection.
+float64 mass                          # kg (0..7 for iiwa 7 R800)
+geometry_msgs/Vector3 center_of_mass  # m, in the flange frame
+geometry_msgs/Vector3 inertia         # kg*m^2 (Jx Jy Jz about the CoM), zeros are fine
+---
+bool success
+string message

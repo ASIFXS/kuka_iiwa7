@@ -1,0 +1,111 @@
+<?xml version="1.0"?>
+<!--
+  KUKA LBR iiwa 7 R800 - simple kinematic model (cylinders, no meshes).
+  Kinematics: base->A2 0.340 m, A2->A4 0.400 m, A4->A6 0.400 m, A6->flange 0.126 m.
+  Joint axes at zero position (arm straight up): z, y, z, -y, z, y, z.
+  Verify once on the real robot: move a single joint on the SmartPad and
+  check that RViz turns the same way.
+  For nicer visuals you can later swap in the official meshes (e.g. lbr_description from lbr_fri_ros2_stack).
+-->
+<robot name="iiwa7">
+
+  <material name="orange"><color rgba="1.0 0.42 0.04 1.0"/></material>
+  <material name="grey"><color rgba="0.4 0.4 0.4 1.0"/></material>
+
+  <link name="world"/>
+  <joint name="world_to_base" type="fixed">
+    <parent link="world"/>
+    <child link="iiwa_link_0"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="iiwa_link_0">
+    <visual><origin xyz="0 0 0.0787" rpy="0 0 0"/><geometry><cylinder radius="0.11" length="0.1575"/></geometry><material name="grey"/></visual>
+    <collision><origin xyz="0 0 0.0787" rpy="0 0 0"/><geometry><cylinder radius="0.11" length="0.1575"/></geometry></collision>
+  </link>
+
+  <joint name="iiwa_joint_1" type="revolute">
+    <parent link="iiwa_link_0"/><child link="iiwa_link_1"/>
+    <origin xyz="0 0 0.1575" rpy="0 0 0"/><axis xyz="0 0 1"/>
+    <limit lower="-2.9671" upper="2.9671" effort="176" velocity="1.7104"/>
+  </joint>
+  <link name="iiwa_link_1">
+    <visual><origin xyz="0 0 0.0912" rpy="0 0 0"/><geometry><cylinder radius="0.075" length="0.1825"/></geometry><material name="orange"/></visual>
+    <collision><origin xyz="0 0 0.0912" rpy="0 0 0"/><geometry><cylinder radius="0.075" length="0.1825"/></geometry></collision>
+    <inertial><mass value="3.4525"/><origin xyz="0 -0.03 0.12"/><inertia ixx="0.02183" ixy="0" ixz="0" iyy="0.007703" iyz="-0.003887" izz="0.02083"/></inertial>
+  </link>
+
+  <joint name="iiwa_joint_2" type="revolute">
+    <parent link="iiwa_link_1"/><child link="iiwa_link_2"/>
+    <origin xyz="0 0 0.1825" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="-2.0944" upper="2.0944" effort="176" velocity="1.7104"/>
+  </joint>
+  <link name="iiwa_link_2">
+    <visual><origin xyz="0 0 0.105" rpy="0 0 0"/><geometry><cylinder radius="0.075" length="0.21"/></geometry><material name="orange"/></visual>
+    <collision><origin xyz="0 0 0.105" rpy="0 0 0"/><geometry><cylinder radius="0.075" length="0.21"/></geometry></collision>
+    <inertial><mass value="3.4821"/><origin xyz="0.0003 0.059 0.042"/><inertia ixx="0.02076" ixy="0" ixz="-0.003626" iyy="0.02179" iyz="0" izz="0.00779"/></inertial>
+  </link>
+
+  <joint name="iiwa_joint_3" type="revolute">
+    <parent link="iiwa_link_2"/><child link="iiwa_link_3"/>
+    <origin xyz="0 0 0.21" rpy="0 0 0"/><axis xyz="0 0 1"/>
+    <limit lower="-2.9671" upper="2.9671" effort="110" velocity="1.7453"/>
+  </joint>
+  <link name="iiwa_link_3">
+    <visual><origin xyz="0 0 0.095" rpy="0 0 0"/><geometry><cylinder radius="0.07" length="0.19"/></geometry><material name="orange"/></visual>
+    <collision><origin xyz="0 0 0.095" rpy="0 0 0"/><geometry><cylinder radius="0.07" length="0.19"/></geometry></collision>
+    <inertial><mass value="4.05623"/><origin xyz="0 0.03 0.13"/><inertia ixx="0.03204" ixy="0" ixz="0" iyy="0.00972" iyz="0.006227" izz="0.03042"/></inertial>
+  </link>
+
+  <joint name="iiwa_joint_4" type="revolute">
+    <parent link="iiwa_link_3"/><child link="iiwa_link_4"/>
+    <origin xyz="0 0 0.19" rpy="0 0 0"/><axis xyz="0 -1 0"/>
+    <limit lower="-2.0944" upper="2.0944" effort="110" velocity="2.2689"/>
+  </joint>
+  <link name="iiwa_link_4">
+    <visual><origin xyz="0 0 0.105" rpy="0 0 0"/><geometry><cylinder radius="0.07" length="0.21"/></geometry><material name="orange"/></visual>
+    <collision><origin xyz="0 0 0.105" rpy="0 0 0"/><geometry><cylinder radius="0.07" length="0.21"/></geometry></collision>
+    <inertial><mass value="3.4822"/><origin xyz="0 0.067 0.034"/><inertia ixx="0.02178" ixy="0" ixz="0" iyy="0.02075" iyz="-0.003625" izz="0.007785"/></inertial>
+  </link>
+
+  <joint name="iiwa_joint_5" type="revolute">
+    <parent link="iiwa_link_4"/><child link="iiwa_link_5"/>
+    <origin xyz="0 0 0.21" rpy="0 0 0"/><axis xyz="0 0 1"/>
+    <limit lower="-2.9671" upper="2.9671" effort="110" velocity="2.4435"/>
+  </joint>
+  <link name="iiwa_link_5">
+    <visual><origin xyz="0 0 0.095" rpy="0 0 0"/><geometry><cylinder radius="0.065" length="0.19"/></geometry><material name="orange"/></visual>
+    <collision><origin xyz="0 0 0.095" rpy="0 0 0"/><geometry><cylinder radius="0.065" length="0.19"/></geometry></collision>
+    <inertial><mass value="2.1633"/><origin xyz="0.0001 0.021 0.076"/><inertia ixx="0.01287" ixy="0" ixz="0" iyy="0.005708" iyz="-0.003946" izz="0.01112"/></inertial>
+  </link>
+
+  <joint name="iiwa_joint_6" type="revolute">
+    <parent link="iiwa_link_5"/><child link="iiwa_link_6"/>
+    <origin xyz="0 0 0.19" rpy="0 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="-2.0944" upper="2.0944" effort="40" velocity="3.1416"/>
+  </joint>
+  <link name="iiwa_link_6">
+    <visual><origin xyz="0 0 0.0405" rpy="0 0 0"/><geometry><cylinder radius="0.06" length="0.081"/></geometry><material name="grey"/></visual>
+    <collision><origin xyz="0 0 0.0405" rpy="0 0 0"/><geometry><cylinder radius="0.06" length="0.081"/></geometry></collision>
+    <inertial><mass value="2.3466"/><origin xyz="0 0.0006 0.0004"/><inertia ixx="0.006509" ixy="0" ixz="0" iyy="0.006259" iyz="0.00031891" izz="0.004527"/></inertial>
+  </link>
+
+  <joint name="iiwa_joint_7" type="revolute">
+    <parent link="iiwa_link_6"/><child link="iiwa_link_7"/>
+    <origin xyz="0 0 0.081" rpy="0 0 0"/><axis xyz="0 0 1"/>
+    <limit lower="-3.0543" upper="3.0543" effort="40" velocity="3.1416"/>
+  </joint>
+  <link name="iiwa_link_7">
+    <visual><origin xyz="0 0 0.0225" rpy="0 0 0"/><geometry><cylinder radius="0.045" length="0.045"/></geometry><material name="grey"/></visual>
+    <collision><origin xyz="0 0 0.0225" rpy="0 0 0"/><geometry><cylinder radius="0.045" length="0.045"/></geometry></collision>
+    <inertial><mass value="3.129"/><origin xyz="0 0 0.02"/><inertia ixx="0.01464" ixy="0.0005912" ixz="0" iyy="0.01465" iyz="0" izz="0.002872"/></inertial>
+  </link>
+
+  <!-- flange (media flange mounting surface) -->
+  <joint name="iiwa_joint_ee" type="fixed">
+    <parent link="iiwa_link_7"/><child link="iiwa_link_ee"/>
+    <origin xyz="0 0 0.045" rpy="0 0 0"/>
+  </joint>
+  <link name="iiwa_link_ee"/>
+
+</robot>

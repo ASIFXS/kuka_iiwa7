@@ -1,0 +1,10 @@
+# Cartesian motion of the TCP.
+#   relative = false: pose is absolute in iiwa_link_0 (robot base), metres + quaternion
+#   relative = true : pose is an offset in the current TCP frame (always LIN)
+geometry_msgs/Pose pose
+bool linear              # true = LIN (straight line, cartesian speed), false = PTP (joint speed)
+bool relative
+bool wait
+---
+bool success
+string message

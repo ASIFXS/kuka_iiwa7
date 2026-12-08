@@ -1,0 +1,7 @@
+# Limits for Cartesian impedance (0 = off / KUKA default).
+float64 max_control_force          # N, cap on the impedance spring force (X/Y/Z)
+bool stop_at_max_control_force     # true: motion stops when the cap is reached
+geometry_msgs/Vector3 max_path_deviation  # m, max distance the TCP may be pushed away from its target
+---
+bool success
+string message

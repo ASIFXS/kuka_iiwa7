@@ -1,0 +1,10 @@
+# Any field < 0 is left unchanged.
+float64 joint_velocity_rel        # 0.01..1  fraction of max joint speed (PTP, joint streaming)
+float64 joint_acceleration_rel    # 0.01..1
+float64 cartesian_velocity        # m/s      LIN motions and twist streaming (max 1.0)
+float64 cartesian_acceleration    # m/s^2
+float64 cartesian_rot_velocity    # rad/s    twist streaming
+float64 speed_override            # 0.01..1  global override, also slows a running motion (like the UR speed slider)
+---
+bool success
+string message

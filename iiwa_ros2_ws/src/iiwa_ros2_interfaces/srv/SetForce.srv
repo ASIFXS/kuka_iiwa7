@@ -1,0 +1,12 @@
+# Force control (needs control mode "cartesian_impedance", robot idle or holding).
+# The robot adds this wrench on top of the impedance spring. Use it with:
+#   ~/hold           push at the current pose (e.g. press down on a surface)
+#   ~/move_cartesian move while pushing (e.g. polishing / wiping along a surface)
+# Caps (values above are clipped): driver params max_extra_force (default 150 N) and
+# max_extra_torque (default 40 Nm). Robot hard ceilings: 300 N, 40 Nm.
+# Always set a max_path_deviation (~/set_force_limits) before pushing into free air:
+# with low stiffness the robot will keep accelerating until it touches something.
+geometry_msgs/Wrench wrench    # N / Nm, TCP frame
+---
+bool success
+string message

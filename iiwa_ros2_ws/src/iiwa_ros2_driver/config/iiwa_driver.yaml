@@ -1,0 +1,61 @@
+iiwa_driver:
+  ros__parameters:
+    # Network: PC must be on the KLI network, e.g. PC 172.31.1.150 / 255.255.0.0
+    robot_ip: "172.31.1.147"
+    command_port: 30001
+    state_port: 30002
+    state_rate_hz: 100
+    servo_rate_hz: 50.0
+    command_timeout: 0.2          # s; streamed velocity/twist commands older than this are dropped
+
+    base_frame: "iiwa_link_0"
+    tcp_frame: "iiwa_link_ee"
+    joint_prefix: "iiwa_"
+
+    # Speeds (can be changed live with `ros2 param set /iiwa_driver <name> <value>`)
+    joint_velocity_rel: 0.2       # 0.01..1 of max joint speed
+    joint_acceleration_rel: 0.2   # 0.01..1
+    cartesian_velocity: 0.1       # m/s   (LIN + twist)
+    cartesian_acceleration: 0.2   # m/s^2
+    cartesian_rot_velocity: 0.5   # rad/s (twist)
+    speed_override: 1.0           # 0.01..1 global scaling, like the UR speed slider
+
+    # Payload on the flange (tool + part). Must be right for freedrive / impedance.
+    payload_mass: 0.0                          # kg (max 7)
+    payload_center_of_mass: [0.0, 0.0, 0.0]    # m, flange frame
+    payload_inertia: [0.0, 0.0, 0.0]           # kg m^2
+
+    # TCP from flange: x y z (m) roll pitch yaw (rad)
+    tcp: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+    # Caps for ~/set_force (live: ros2 param set /iiwa_driver max_extra_torque 40.0)
+    # Robot hard ceilings: 300 N and 40 Nm (wrist joints A6/A7 rated 40 Nm).
+    max_extra_force: 150.0        # N
+    max_extra_torque: 40.0        # Nm
+
+    # Software force stop for move_joint / move_cartesian ("move until contact").
+    # 0.0 = off (the software never stops the robot); otherwise 1..500 N.
+    # NOTE: the safety configuration on the robot has its own collision limits, independent of this.
+    force_stop_threshold: 40.0    # N (set 0.0 to turn off)
+    force_stop_axis: "all"        # all | x | y | z (TCP frame)
+
+    # Freedrive defaults (~/freedrive with empty type, SmartPad FREE DRIVE key)
+    freedrive_type: "impedance"   # impedance | handguiding
+    freedrive_stiffness: 0.0      # Nm/rad
+    freedrive_damping: 0.7        # 0.1..1
+
+    # Streaming tuning
+    servo_min_trajectory_time: 0.02   # s
+    twist_max_lead: 0.02              # m
+
+    # Every setting above (speeds, payload, tcp, force, freedrive, streaming, state_rate_hz) is ALSO
+    # stored on the robot and editable on the SmartPad (Process data, entries "ROS2 ...").
+    # Both sides stay in sync while running. At start-up:
+    #   settings_source: "robot" -> keep the values stored on the robot / SmartPad (this file is ignored)
+    #   settings_source: "ros"   -> push the values from this file to the robot
+    settings_source: "robot"
+    settings_sync_period: 1.0     # s
+    # Developer mode: speeds, accelerations, force control & limits, payload, TCP, freedrive
+    # parameters and ports can only be changed with the developer password. Leave it out
+    # (student mode) or pass it at launch:  developer_password:=<password>
+    # developer_password: ""

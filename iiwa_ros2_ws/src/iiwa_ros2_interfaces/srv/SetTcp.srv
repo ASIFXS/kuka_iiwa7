@@ -1,0 +1,5 @@
+# Tool centre point relative to the flange (m + quaternion). Robot must be idle.
+geometry_msgs/Pose tcp
+---
+bool success
+string message

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<RoboticsAPIData version="3">
+    <world>
+        <gravitation x="0.0" y="0.0" z="9.81"/>
+    </world>
+    <objectTemplates>
+        <toolTemplate class="" defaultMotionFrameRef="/tool_link_ee" name="tool">
+            <frames>
+                <frame id="_5d01ec4a-5323-40c0-9b15-0801ee37f110" name="tool_link_ee">
+                    <transformation a="0.0" b="0.0" c="0.0" x="0.0" y="0.0" z="127.5"/>
+                </frame>
+            </frames>
+            <additionalInformation>
+                <info key="ID" type="java.lang.String" value="2bb94793-2ff9-4010-8e9b-79a65b955d9a"/>
+            </additionalInformation>
+            <loadData cogA="0.0" cogB="0.0" cogC="0.0" cogX="0.0" cogY="0.0" cogZ="0.0" inertiaX="0.0" inertiaY="0.0" inertiaZ="0.0" mass="1.0E-4"/>
+        </toolTemplate>
+    </objectTemplates>
+    <processDataContainer>
+        <processData dataType="java.lang.String" defaultValue="iiwa" displayName="Robot Name" editableOnHmi="true" id="robot_name" value="iiwa"/>
+        <processData dataType="java.lang.String" defaultValue="172.31.1.150" displayName="ROS Master IP" editableOnHmi="true" id="master_ip" value="172.31.1.150"/>
+        <processData dataType="java.lang.String" defaultValue="11311" displayName="ROS Master Port" editableOnHmi="false" id="master_port" value="11311"/>
+        <processData dataType="java.lang.String" defaultValue="172.31.1.147" displayName="Robot IP" editableOnHmi="false" id="robot_ip" value="172.31.1.147" visibleOnHmi="false"/>
+        <processData dataType="java.lang.Boolean" defaultValue="false" displayName="Enable NTP" editableOnHmi="true" id="ntp" value="false"/>
+        <processData dataType="java.lang.Boolean" defaultValue="false" displayName="Enable Debug Output" editableOnHmi="true" id="debug" value="false"/>
+        <processData dataType="java.lang.Boolean" defaultValue="false" displayName="Communication: Use double precision" editableOnHmi="true" id="communication_double_precision" value="false"/>
+        <processData dataType="java.lang.String" defaultValue="172.31.1.150" displayName="Controller: IP Address" editableOnHmi="true" id="controller_ip" value="172.31.1.150"/>
+        <processData dataType="java.lang.Integer" defaultValue="12225" displayName="Controller: Port" editableOnHmi="true" id="controller_port" max="65535.0" min="1024.0" value="12225"/>
+        <processData dataType="java.lang.Boolean" defaultValue="false" displayName="Log to SmartPad: Info" editableOnHmi="true" id="verbose_info" value="false"/>
+        <processData dataType="java.lang.Boolean" defaultValue="true" displayName="Log to SmartPad: Warning" editableOnHmi="true" id="verbose_warn" value="true"/>
+        <processData dataType="java.lang.String" defaultValue="" displayName="Robot: Tools" editableOnHmi="false" id="tools" value=""/>
+        <!-- ================= iiwa_ros2 (IiwaRos2Server) =================
+             Editable on the SmartPad (Process data view) AND from ROS 2; both stay in sync while the app runs.
+             These are application settings only. Safety configuration, CRR/KRF mode, enabling switch and
+             E-stop are NOT touched by this app. -->
+        <processData dataType="java.lang.String" defaultValue="" displayName="ROS2: Status" editableOnHmi="false" id="r2_status" value="" comment="written by the app"/>
+        <processData dataType="java.lang.String" defaultValue="" displayName="ROS2 dev: Password (developer mode 15 min)" editableOnHmi="true" id="r2_dev_password" value="" comment="cleared by the app after reading"/>
+        <processData dataType="java.lang.Double" defaultValue="0.2" displayName="ROS2 speed: Joint velocity (0..1)" editableOnHmi="true" id="r2_joint_vel_rel" min="0.01" max="1.0" value="0.2"/>
+        <processData dataType="java.lang.Double" defaultValue="0.2" displayName="ROS2 speed: Joint acceleration (0..1)" editableOnHmi="true" id="r2_joint_acc_rel" min="0.01" max="1.0" value="0.2"/>
+        <processData dataType="java.lang.Double" defaultValue="100.0" displayName="ROS2 speed: Cartesian velocity" editableOnHmi="true" id="r2_cart_vel" min="1.0" max="1000.0" value="100.0" unit="mm/s"/>
+        <processData dataType="java.lang.Double" defaultValue="200.0" displayName="ROS2 speed: Cartesian acceleration" editableOnHmi="true" id="r2_cart_acc" min="1.0" max="2000.0" value="200.0" unit="mm/s2"/>
+        <processData dataType="java.lang.Double" defaultValue="0.5" displayName="ROS2 speed: Rotation velocity (twist)" editableOnHmi="true" id="r2_cart_ori_vel" min="0.01" max="3.0" value="0.5" unit="rad/s"/>
+        <processData dataType="java.lang.Double" defaultValue="1.0" displayName="ROS2 speed: Application override (0..1)" editableOnHmi="true" id="r2_override" min="0.01" max="1.0" value="1.0"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 payload: Mass" editableOnHmi="true" id="r2_payload_mass" min="0.0" max="7.0" value="0.0" unit="kg"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 payload: CoM X (flange)" editableOnHmi="true" id="r2_payload_cog_x" min="-1000.0" max="1000.0" value="0.0" unit="mm"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 payload: CoM Y (flange)" editableOnHmi="true" id="r2_payload_cog_y" min="-1000.0" max="1000.0" value="0.0" unit="mm"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 payload: CoM Z (flange)" editableOnHmi="true" id="r2_payload_cog_z" min="-1000.0" max="1000.0" value="0.0" unit="mm"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 payload: Inertia Jx" editableOnHmi="true" id="r2_payload_jx" min="0.0" max="10.0" value="0.0" unit="kgm2"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 payload: Inertia Jy" editableOnHmi="true" id="r2_payload_jy" min="0.0" max="10.0" value="0.0" unit="kgm2"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 payload: Inertia Jz" editableOnHmi="true" id="r2_payload_jz" min="0.0" max="10.0" value="0.0" unit="kgm2"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 TCP: X" editableOnHmi="true" id="r2_tcp_x" min="-2000.0" max="2000.0" value="0.0" unit="mm"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 TCP: Y" editableOnHmi="true" id="r2_tcp_y" min="-2000.0" max="2000.0" value="0.0" unit="mm"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 TCP: Z" editableOnHmi="true" id="r2_tcp_z" min="-2000.0" max="2000.0" value="0.0" unit="mm"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 TCP: A (rot Z)" editableOnHmi="true" id="r2_tcp_a" min="-360.0" max="360.0" value="0.0" unit="deg"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 TCP: B (rot Y)" editableOnHmi="true" id="r2_tcp_b" min="-360.0" max="360.0" value="0.0" unit="deg"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 TCP: C (rot X)" editableOnHmi="true" id="r2_tcp_c" min="-360.0" max="360.0" value="0.0" unit="deg"/>
+        <processData dataType="java.lang.Double" defaultValue="40.0" displayName="ROS2 force: Stop threshold (0 = off)" editableOnHmi="true" id="r2_force_stop" min="0.0" max="500.0" value="40.0" unit="N"/>
+        <processData dataType="java.lang.String" defaultValue="all" displayName="ROS2 force: Stop axis (all/x/y/z)" editableOnHmi="true" id="r2_force_stop_axis" value="all"/>
+        <processData dataType="java.lang.Double" defaultValue="150.0" displayName="ROS2 force: Max extra force" editableOnHmi="true" id="r2_force_cap" min="0.0" max="300.0" value="150.0" unit="N"/>
+        <processData dataType="java.lang.Double" defaultValue="40.0" displayName="ROS2 force: Max extra torque" editableOnHmi="true" id="r2_torque_cap" min="0.0" max="40.0" value="40.0" unit="Nm"/>
+        <processData dataType="java.lang.String" defaultValue="impedance" displayName="ROS2 freedrive: Type (impedance/handguiding)" editableOnHmi="true" id="r2_freedrive_type" value="impedance"/>
+        <processData dataType="java.lang.Double" defaultValue="0.0" displayName="ROS2 freedrive: Stiffness" editableOnHmi="true" id="r2_freedrive_stiffness" min="0.0" max="300.0" value="0.0" unit="Nm/rad"/>
+        <processData dataType="java.lang.Double" defaultValue="0.7" displayName="ROS2 freedrive: Damping (0.1..1)" editableOnHmi="true" id="r2_freedrive_damping" min="0.1" max="1.0" value="0.7"/>
+        <processData dataType="java.lang.Double" defaultValue="0.02" displayName="ROS2 servo: Min trajectory time" editableOnHmi="true" id="r2_servo_min_time" min="0.001" max="1.0" value="0.02" unit="s"/>
+        <processData dataType="java.lang.Double" defaultValue="20.0" displayName="ROS2 servo: Twist max lead" editableOnHmi="true" id="r2_twist_max_lead" min="1.0" max="200.0" value="20.0" unit="mm"/>
+        <processData dataType="java.lang.Integer" defaultValue="100" displayName="ROS2 network: State rate" editableOnHmi="true" id="r2_state_rate" min="1.0" max="500.0" value="100" unit="Hz"/>
+        <processData dataType="java.lang.Integer" defaultValue="30001" displayName="ROS2 network: Command port (restart app)" editableOnHmi="true" id="r2_cmd_port" min="30000.0" max="30010.0" value="30001"/>
+        <processData dataType="java.lang.Integer" defaultValue="30002" displayName="ROS2 network: State port (restart app)" editableOnHmi="true" id="r2_state_port" min="30000.0" max="30010.0" value="30002"/>
+    </processDataContainer>
+</RoboticsAPIData>

@@ -1,0 +1,9 @@
+# Freedrive (push the robot by hand), like freedrive on a UR.
+#   type "impedance"   : joint impedance with ~0 stiffness (works from ROS alone; payload must be correct)
+#   type "handguiding" : KUKA hand guiding, needs the enabling button configured in the safety config
+bool enable
+string type          # "" = use the settings freedrive_type / freedrive_stiffness / freedrive_damping
+float64 stiffness    # Nm/rad, only used when type is "impedance" (0 = fully free, max 300)
+---
+bool success
+string message

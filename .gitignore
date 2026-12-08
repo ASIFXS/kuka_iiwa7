@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+build/
+install/
+log/
+bin/
+.Sunrise/
+.SafetyData/
+KUKAJavaLib/
+_backup_before_sync/
